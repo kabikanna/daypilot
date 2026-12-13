@@ -1,0 +1,11 @@
+spring:
+  jpa:
+    show-sql: false
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+
+logging:
+  level:
+    com.daypilot: INFO
+    root: WARN

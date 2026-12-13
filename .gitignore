@@ -1,0 +1,19 @@
+# ── Backend ──────────────────────────────────────────────
+daypilot-backend/target/
+daypilot-backend/.env
+daypilot-backend/*.log
+daypilot-backend/.mvn/
+!daypilot-backend/.mvn/wrapper/
+
+# ── Frontend ─────────────────────────────────────────────
+daypilot-frontend/node_modules/
+daypilot-frontend/dist/
+daypilot-frontend/.env.local
+daypilot-frontend/.env.*.local
+
+# ── IDE / OS ─────────────────────────────────────────────
+.vscode/settings.json
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

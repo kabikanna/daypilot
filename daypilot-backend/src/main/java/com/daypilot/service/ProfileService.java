@@ -1,0 +1,88 @@
+package com.daypilot.service;
+
+import com.daypilot.dto.request.UpdateProfileRequest;
+import com.daypilot.dto.response.ProfileResponse;
+import com.daypilot.entity.UserProfile;
+import com.daypilot.repository.*;
+import com.daypilot.util.SecurityUtils;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ProfileService {
+
+    private final UserProfileRepository profileRepository;
+    private final TaskRepository taskRepository;
+    private final HabitRepository habitRepository;
+    private final HabitCompletionRepository habitCompletionRepository;
+    private final NoteRepository noteRepository;
+    private final ReminderRepository reminderRepository;
+    private final CalendarEventRepository calendarEventRepository;
+    private final EmailAccountRepository emailAccountRepository;
+    private final EmailItemRepository emailItemRepository;
+    private final PushSubscriptionRepository pushSubscriptionRepository;
+    private final NotificationLogRepository notificationLogRepository;
+
+    public ProfileResponse getProfile() {
+        String userId = SecurityUtils.getCurrentUserId();
+        UserProfile profile = profileRepository.findById(userId)
+                .orElseGet(() -> createDefaultProfile(userId));
+        return ProfileResponse.from(profile);
+    }
+
+    @Transactional
+    public ProfileResponse updateProfile(UpdateProfileRequest request) {
+        String userId = SecurityUtils.getCurrentUserId();
+        UserProfile profile = profileRepository.findById(userId)
+                .orElseGet(() -> createDefaultProfile(userId));
+
+        if (request.fullName() != null) profile.setFullName(request.fullName());
+        if (request.timezone() != null) profile.setTimezone(request.timezone());
+        if (request.theme() != null) profile.setTheme(request.theme());
+        if (request.avatarUrl() != null) profile.setAvatarUrl(request.avatarUrl());
+
+        return ProfileResponse.from(profileRepository.save(profile));
+    }
+
+    @Transactional
+    public ProfileResponse ensureProfile(String userId, String email) {
+        return profileRepository.findById(userId)
+                .map(ProfileResponse::from)
+                .orElseGet(() -> {
+                    UserProfile profile = UserProfile.builder()
+                            .id(userId)
+                            .email(email)
+                            .build();
+                    return ProfileResponse.from(profileRepository.save(profile));
+                });
+    }
+
+    @Transactional
+    public void deleteAccount() {
+        String userId = SecurityUtils.getCurrentUserId();
+        // Delete in dependency order
+        notificationLogRepository.deleteByUserId(userId);
+        pushSubscriptionRepository.deleteByUserId(userId);
+        emailItemRepository.deleteByUserId(userId);
+        emailAccountRepository.deleteByUserId(userId);
+        calendarEventRepository.deleteByUserId(userId);
+        reminderRepository.deleteByUserId(userId);
+        noteRepository.deleteByUserId(userId);
+        habitCompletionRepository.deleteByUserId(userId);
+        habitRepository.deleteByUserId(userId);
+        taskRepository.deleteByUserId(userId);
+        profileRepository.deleteById(userId);
+    }
+
+    private UserProfile createDefaultProfile(String userId) {
+        String email = SecurityUtils.getCurrentUserEmail();
+        UserProfile profile = UserProfile.builder()
+                .id(userId)
+                .email(email != null ? email : "")
+                .build();
+        return profileRepository.save(profile);
+    }
+}

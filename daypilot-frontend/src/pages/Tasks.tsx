@@ -1,0 +1,289 @@
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Plus, CheckCircle2, Circle, Trash2, ChevronDown, AlertCircle, Pencil, Check, X, ChevronRight } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { tasksApi, taskItemsApi } from '@/services/api'
+import { priorityBadge, formatDate } from '@/lib/utils'
+import { toast } from '@/hooks/use-toast'
+import type { Task, Priority } from '@/types'
+
+export default function Tasks() {
+  const qc = useQueryClient()
+  const [showForm, setShowForm] = useState(false)
+  const [tab, setTab] = useState<'today' | 'all' | 'completed' | 'overdue'>('today')
+
+  const { data: todayTasks } = useQuery({ queryKey: ['tasks', 'today'], queryFn: tasksApi.getToday })
+  const { data: allTasks } = useQuery({ queryKey: ['tasks', 'all'], queryFn: tasksApi.getAll })
+  const { data: completedTasks } = useQuery({ queryKey: ['tasks', 'completed'], queryFn: tasksApi.getCompleted })
+  const { data: overdueTasks } = useQuery({ queryKey: ['tasks', 'overdue'], queryFn: tasksApi.getOverdue })
+
+  const complete = useMutation({
+    mutationFn: tasksApi.complete,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['dashboard'] }) },
+  })
+
+  const del = useMutation({
+    mutationFn: tasksApi.delete,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tasks'] }),
+  })
+
+  const tasks = tab === 'today' ? todayTasks : tab === 'all' ? allTasks : tab === 'completed' ? completedTasks : overdueTasks
+
+  return (
+    <div className="p-6 pb-24 lg:pb-6 max-w-3xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Tasks</h1>
+        <Button onClick={() => setShowForm(true)} size="sm">
+          <Plus className="w-4 h-4 mr-1" /> Add Task
+        </Button>
+      </div>
+
+      {/* Quick Add Form */}
+      <AnimatePresence>
+        {showForm && (
+          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+            <QuickAddTask onDone={() => { setShowForm(false); qc.invalidateQueries({ queryKey: ['tasks'] }) }} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Tabs */}
+      <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
+        {(['today', 'all', 'overdue', 'completed'] as const).map(t => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all capitalize ${
+              tab === t ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t}
+            {t === 'overdue' && overdueTasks?.length ? (
+              <span className="ml-1 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5">{overdueTasks.length}</span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+
+      {/* Task list */}
+      <div className="space-y-2">
+        {!tasks?.length ? (
+          <div className="text-center py-16 text-muted-foreground">
+            <Circle className="w-12 h-12 mx-auto mb-3 opacity-30" />
+            <p>No tasks here</p>
+          </div>
+        ) : (
+          tasks.map(task => (
+            <motion.div
+              key={task.id}
+              layout
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <TaskCard
+                task={task}
+                onComplete={() => complete.mutate(task.id)}
+                onDelete={() => del.mutate(task.id)}
+              />
+            </motion.div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
+function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: () => void; onDelete: () => void }) {
+  const qc = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [editTitle, setEditTitle] = useState(task.title)
+  const [showItems, setShowItems] = useState(false)
+  const [newItemText, setNewItemText] = useState('')
+
+  const { data: items = [] } = useQuery({
+    queryKey: ['task-items', task.id],
+    queryFn: () => taskItemsApi.getAll(task.id),
+    enabled: showItems,
+  })
+
+  const updateTask = useMutation({
+    mutationFn: (title: string) => tasksApi.update(task.id, { title }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); setEditing(false) },
+  })
+
+  const addItem = useMutation({
+    mutationFn: (title: string) => taskItemsApi.add(task.id, title),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['task-items', task.id] }); setNewItemText('') },
+  })
+
+  const toggleItem = useMutation({
+    mutationFn: (itemId: string) => taskItemsApi.toggle(task.id, itemId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['task-items', task.id] }),
+  })
+
+  const deleteItem = useMutation({
+    mutationFn: (itemId: string) => taskItemsApi.delete(task.id, itemId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['task-items', task.id] }),
+  })
+
+  return (
+    <Card className={`group ${task.overdue ? 'border-red-200 dark:border-red-900/50' : ''}`}>
+      <CardContent className="p-4">
+        <div className="flex items-start gap-3">
+          <button onClick={onComplete} disabled={task.status === 'COMPLETED'} className="mt-0.5 shrink-0">
+            {task.status === 'COMPLETED'
+              ? <CheckCircle2 className="w-5 h-5 text-primary" />
+              : <Circle className="w-5 h-5 text-muted-foreground hover:text-primary transition-colors" />
+            }
+          </button>
+
+          <div className="flex-1 min-w-0">
+            {editing ? (
+              <div className="flex items-center gap-2">
+                <input
+                  autoFocus
+                  value={editTitle}
+                  onChange={e => setEditTitle(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') updateTask.mutate(editTitle)
+                    if (e.key === 'Escape') { setEditing(false); setEditTitle(task.title) }
+                  }}
+                  className="flex-1 text-sm font-medium bg-transparent border-b border-primary outline-none"
+                />
+                <button onClick={() => updateTask.mutate(editTitle)} className="text-primary"><Check className="w-4 h-4" /></button>
+                <button onClick={() => { setEditing(false); setEditTitle(task.title) }} className="text-muted-foreground"><X className="w-4 h-4" /></button>
+              </div>
+            ) : (
+              <p className={`font-medium ${task.status === 'COMPLETED' ? 'line-through text-muted-foreground' : ''}`}>
+                {task.title}
+              </p>
+            )}
+            {task.description && !editing && (
+              <p className="text-sm text-muted-foreground mt-0.5 truncate">{task.description}</p>
+            )}
+            <div className="flex flex-wrap gap-2 mt-2">
+              <span className={`text-xs px-2 py-0.5 rounded-full ${priorityBadge(task.priority)}`}>
+                {task.priority.toLowerCase()}
+              </span>
+              {task.category && (
+                <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{task.category}</span>
+              )}
+              {task.dueDate && (
+                <span className={`text-xs ${task.overdue ? 'text-red-500' : 'text-muted-foreground'}`}>
+                  {task.overdue && <AlertCircle className="w-3 h-3 inline mr-1" />}
+                  {formatDate(task.dueDate)}
+                </span>
+              )}
+              {task.carryForward && task.scheduledDate && (
+                <span className="text-xs text-blue-500">↻ carry-forward</span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+            <button onClick={() => { setShowItems(s => !s) }} className="text-muted-foreground hover:text-foreground p-1">
+              <ChevronRight className={`w-4 h-4 transition-transform ${showItems ? 'rotate-90' : ''}`} />
+            </button>
+            {!editing && (
+              <button onClick={() => setEditing(true)} className="text-muted-foreground hover:text-foreground p-1">
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button onClick={onDelete} className="text-muted-foreground hover:text-destructive p-1">
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Sub-tasks */}
+        {showItems && (
+          <div className="mt-3 ml-8 space-y-1.5 border-t border-border pt-3">
+            {items.map(item => (
+              <div key={item.id} className="flex items-center gap-2 group/item">
+                <button onClick={() => toggleItem.mutate(item.id)} className="shrink-0">
+                  {item.completed
+                    ? <CheckCircle2 className="w-4 h-4 text-primary" />
+                    : <Circle className="w-4 h-4 text-muted-foreground hover:text-primary" />
+                  }
+                </button>
+                <span className={`text-sm flex-1 ${item.completed ? 'line-through text-muted-foreground' : ''}`}>{item.title}</span>
+                <button onClick={() => deleteItem.mutate(item.id)} className="opacity-0 group-hover/item:opacity-100 text-muted-foreground hover:text-destructive">
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+            <div className="flex items-center gap-2 mt-2">
+              <input
+                value={newItemText}
+                onChange={e => setNewItemText(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter' && newItemText.trim()) addItem.mutate(newItemText.trim()) }}
+                placeholder="Add sub-task…"
+                className="flex-1 text-xs bg-transparent border-b border-border outline-none py-0.5 placeholder:text-muted-foreground/50 focus:border-primary"
+              />
+              {newItemText && (
+                <button onClick={() => addItem.mutate(newItemText.trim())} className="text-primary text-xs">Add</button>
+              )}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function QuickAddTask({ onDone }: { onDone: () => void }) {
+  const [title, setTitle] = useState('')
+  const [priority, setPriority] = useState<Priority>('MEDIUM')
+  const [dueDate, setDueDate] = useState('')
+
+  const create = useMutation({
+    mutationFn: tasksApi.create,
+    onSuccess: () => { toast({ title: 'Task created' }); onDone() },
+    onError: (e: any) => toast({ title: 'Failed', description: e.message, variant: 'destructive' }),
+  })
+
+  return (
+    <Card>
+      <CardContent className="p-4 space-y-3">
+        <Input
+          autoFocus
+          placeholder="Task title…"
+          value={title}
+          onChange={e => setTitle(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && title && create.mutate({ title, priority, dueDate: dueDate || undefined })}
+        />
+        <div className="flex gap-2 flex-wrap">
+          {(['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as Priority[]).map(p => (
+            <button
+              key={p}
+              onClick={() => setPriority(p)}
+              className={`text-xs px-2 py-1 rounded-full border transition-all ${
+                priority === p ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'
+              }`}
+            >
+              {p.toLowerCase()}
+            </button>
+          ))}
+          <input
+            type="date"
+            value={dueDate}
+            onChange={e => setDueDate(e.target.value)}
+            className="text-xs px-2 py-1 rounded-md border border-border bg-background text-muted-foreground"
+          />
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => title && create.mutate({ title, priority, dueDate: dueDate || undefined })} disabled={!title || create.isPending}>
+            Add
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
