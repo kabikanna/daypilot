@@ -12,12 +12,12 @@ import java.util.UUID;
 public class HealthLog {
     @Id @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
-    private String userId;
+    @Column(name = "user_id") private String userId;
     private LocalDate date;
     @Builder.Default private int steps = 0;
-    @Builder.Default private int caloriesBurned = 0;
-    @Builder.Default private int waterMl = 0;
-    private BigDecimal weightKg;
-    private OffsetDateTime createdAt;
-    private OffsetDateTime updatedAt;
+    @Builder.Default @Column(name = "calories_burned") private int caloriesBurned = 0;
+    @Builder.Default @Column(name = "water_ml") private int waterMl = 0;
+    @Column(name = "weight_kg") private BigDecimal weightKg;
+    @Column(name = "created_at") private OffsetDateTime createdAt;
+    @Column(name = "updated_at") private OffsetDateTime updatedAt;
 }
