@@ -25,6 +25,8 @@ public class ProfileService {
     private final EmailItemRepository emailItemRepository;
     private final PushSubscriptionRepository pushSubscriptionRepository;
     private final NotificationLogRepository notificationLogRepository;
+    private final HealthLogRepository healthLogRepository;
+    private final FoodLogRepository foodLogRepository;
 
     public ProfileResponse getProfile() {
         String userId = SecurityUtils.getCurrentUserId();
@@ -74,6 +76,8 @@ public class ProfileService {
         habitCompletionRepository.deleteByUserId(userId);
         habitRepository.deleteByUserId(userId);
         taskRepository.deleteByUserId(userId);
+        foodLogRepository.deleteByUserId(userId);
+        healthLogRepository.deleteByUserId(userId);
         profileRepository.deleteById(userId);
     }
 
