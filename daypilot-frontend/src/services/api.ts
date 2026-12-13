@@ -115,6 +115,17 @@ export const taskItemsApi = {
   delete: (taskId: string, itemId: string) => request<void>(`/tasks/${taskId}/items/${itemId}`, { method: 'DELETE' }),
 }
 
+// Documents
+export const documentsApi = {
+  getFolders: () => request<any[]>('/documents/folders'),
+  createFolder: (data: { name: string; icon: string }) => request<any>('/documents/folders', { method: 'POST', body: JSON.stringify(data) }),
+  deleteFolder: (id: string) => request<void>(`/documents/folders/${id}`, { method: 'DELETE' }),
+  getFiles: (folderId: string) => request<any[]>(`/documents/folders/${folderId}/files`),
+  saveFile: (folderId: string, data: { name: string; filePath: string; fileSize: number; fileType: string }) =>
+    request<any>(`/documents/folders/${folderId}/files`, { method: 'POST', body: JSON.stringify(data) }),
+  deleteFile: (id: string) => request<void>(`/documents/files/${id}`, { method: 'DELETE' }),
+}
+
 // Notes
 export const notesApi = {
   getAll: () => request<Note[]>('/notes'),
