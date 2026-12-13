@@ -16,7 +16,7 @@ export default function Habits() {
   const { data: habits, isLoading } = useQuery({ queryKey: ['habits'], queryFn: habitsApi.getAll })
 
   const toggle = useMutation({
-    mutationFn: habitsApi.toggleComplete,
+    mutationFn: (id: string) => habitsApi.toggleComplete(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['habits'] }),
   })
 

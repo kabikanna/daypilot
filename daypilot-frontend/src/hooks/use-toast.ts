@@ -1,10 +1,12 @@
 import { useState, useCallback } from 'react'
+import type React from 'react'
 
 interface Toast {
   id: string
   title?: string
   description?: string
   variant?: 'default' | 'destructive'
+  action?: React.ReactNode
 }
 
 let toastCount = 0
