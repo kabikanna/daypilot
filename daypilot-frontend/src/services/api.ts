@@ -115,17 +115,6 @@ export const taskItemsApi = {
   delete: (taskId: string, itemId: string) => request<void>(`/tasks/${taskId}/items/${itemId}`, { method: 'DELETE' }),
 }
 
-// Health
-export const healthApi = {
-  getToday: () => request<any>('/health-log'),
-  updateToday: (data: Record<string, any>) => request<any>('/health-log/' + new Date().toISOString().split('T')[0], { method: 'PATCH', body: JSON.stringify(data) }),
-  getFoodsToday: () => request<any[]>('/health-log/food'),
-  addFood: (data: Record<string, any>) => request<any>('/health-log/food', { method: 'POST', body: JSON.stringify(data) }),
-  deleteFood: (id: string) => request<void>(`/health-log/food/${id}`, { method: 'DELETE' }),
-  getSuggestion: () => request<any>('/health-log/suggestion'),
-  getWeek: () => request<any[]>('/health-log/week'),
-}
-
 // Notes
 export const notesApi = {
   getAll: () => request<Note[]>('/notes'),

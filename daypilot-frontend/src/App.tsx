@@ -17,7 +17,6 @@ import Settings from '@/pages/Settings'
 import EmailAccounts from '@/pages/EmailAccounts'
 import Notes from '@/pages/Notes'
 import Today from '@/pages/Today'
-import Health from '@/pages/Health'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -56,7 +55,6 @@ export default function App() {
             <Route path="email" element={<EmailAccounts />} />
             <Route path="notes" element={<Notes />} />
             <Route path="today" element={<Today />} />
-            <Route path="health" element={<Health />} />
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
