@@ -74,6 +74,7 @@ export const calendarApi = {
 export const remindersApi = {
   getAll: () => request<Reminder[]>('/reminders'),
   create: (data: Partial<Reminder>) => request<Reminder>('/reminders', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: { title?: string; remindAt?: string }) => request<Reminder>(`/reminders/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   snooze: (id: string, minutes: number) => request<Reminder>(`/reminders/${id}/snooze`, { method: 'PATCH', body: JSON.stringify({ minutes }) }),
   dismiss: (id: string) => request<Reminder>(`/reminders/${id}/dismiss`, { method: 'PATCH' }),
   delete: (id: string) => request<void>(`/reminders/${id}`, { method: 'DELETE' }),

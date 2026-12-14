@@ -32,6 +32,11 @@ public class ReminderController {
         return reminderService.createReminder(request);
     }
 
+    @PutMapping("/{id}")
+    public ReminderResponse updateReminder(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+        return reminderService.updateReminder(id, body);
+    }
+
     @PatchMapping("/{id}/snooze")
     public ReminderResponse snoozeReminder(@PathVariable UUID id,
                                            @RequestBody Map<String, Integer> body) {

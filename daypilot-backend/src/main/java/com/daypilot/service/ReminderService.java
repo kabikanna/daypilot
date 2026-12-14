@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -59,6 +60,18 @@ public class ReminderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Reminder not found"));
         reminder.setStatus(Reminder.ReminderStatus.DISMISSED);
         reminder.setDismissedAt(OffsetDateTime.now());
+        return ReminderResponse.from(reminderRepository.save(reminder));
+    }
+
+    @Transactional
+    public ReminderResponse updateReminder(UUID id, Map<String, Object> body) {
+        String userId = SecurityUtils.getCurrentUserId();
+        Reminder reminder = reminderRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reminder not found"));
+        if (body.get("title") != null) reminder.setTitle((String) body.get("title"));
+        if (body.get("remindAt") != null) reminder.setRemindAt(OffsetDateTime.parse((String) body.get("remindAt")));
+        reminder.setStatus(Reminder.ReminderStatus.PENDING);
+        reminder.setSnoozedUntil(null);
         return ReminderResponse.from(reminderRepository.save(reminder));
     }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Trash2, X, Check, Save } from 'lucide-react'
 import { journalApi } from '@/services/api'
 import { toast } from '@/hooks/use-toast'
 
@@ -22,6 +22,10 @@ export default function Journal() {
   const [selectedMood, setSelectedMood] = useState<number>(3)
   const [content, setContent] = useState('')
   const [saved, setSaved] = useState(false)
+  const [editingEntry, setEditingEntry] = useState<any | null>(null)
+  const [editMood, setEditMood] = useState<number>(3)
+  const [editContent, setEditContent] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
   const todayStr = today.toISOString().split('T')[0]
 
@@ -48,6 +52,32 @@ export default function Journal() {
       setTimeout(() => setSaved(false), 2000)
     },
   })
+
+  const updateEntry = useMutation({
+    mutationFn: (data: { mood: number; content: string; date: string }) => journalApi.upsert(data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['journal-month', viewDate.year, viewDate.month] })
+      qc.invalidateQueries({ queryKey: ['journal-today'] })
+      toast({ title: '📔 Entry updated' })
+      setEditingEntry(null)
+    },
+  })
+
+  const deleteEntry = useMutation({
+    mutationFn: journalApi.delete,
+    onSuccess: () => {
+      setConfirmDeleteId(null)
+      qc.invalidateQueries({ queryKey: ['journal-month', viewDate.year, viewDate.month] })
+      qc.invalidateQueries({ queryKey: ['journal-today'] })
+      toast({ title: 'Entry deleted' })
+    },
+  })
+
+  const startEdit = (e: any) => {
+    setEditingEntry(e)
+    setEditMood(e.mood)
+    setEditContent(e.content || '')
+  }
 
   const daysInMonth = new Date(viewDate.year, viewDate.month, 0).getDate()
   const firstDay = new Date(viewDate.year, viewDate.month - 1, 1).getDay()
@@ -177,17 +207,75 @@ export default function Journal() {
               {(monthEntries as any[]).slice(0, 7).map((e: any) => {
                 const m = getMood(e.mood)!
                 return (
-                  <div key={e.id} className="bg-card border border-border/50 rounded-xl px-4 py-3 flex items-start gap-3">
-                    <span className="text-xl mt-0.5">{m.emoji}</span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold">{m.label}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(e.entryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                        </span>
+                  <div key={e.id}>
+                    {editingEntry?.id === e.id ? (
+                      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                        <div className="flex justify-between gap-2">
+                          {MOODS.map(mood => (
+                            <button key={mood.value} onClick={() => setEditMood(mood.value)}
+                              className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-xl border-2 transition-all ${editMood === mood.value ? `${mood.color} border-current scale-105` : 'border-border bg-background'}`}>
+                              <span className="text-lg">{mood.emoji}</span>
+                              <span className="text-[10px] font-medium">{mood.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <textarea
+                          value={editContent}
+                          onChange={ev => setEditContent(ev.target.value)}
+                          rows={3}
+                          className="w-full bg-transparent outline-none text-sm resize-none border border-border rounded-lg p-2 placeholder:text-muted-foreground/50"
+                        />
+                        <div className="flex gap-2">
+                          <button onClick={() => updateEntry.mutate({ mood: editMood, content: editContent, date: e.entryDate })}
+                            disabled={updateEntry.isPending}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium">
+                            <Save className="w-3.5 h-3.5" /> {updateEntry.isPending ? 'Saving…' : 'Save'}
+                          </button>
+                          <button onClick={() => setEditingEntry(null)}
+                            className="px-3 py-1.5 rounded-lg bg-muted text-muted-foreground text-xs font-medium">
+                            Cancel
+                          </button>
+                        </div>
                       </div>
-                      {e.content && <p className="text-sm text-muted-foreground mt-0.5 truncate">{e.content}</p>}
-                    </div>
+                    ) : (
+                      <div className="bg-card border border-border/50 rounded-xl px-4 py-3 flex items-start gap-3">
+                        <span className="text-xl mt-0.5">{m.emoji}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold">{m.label}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(e.entryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                            </span>
+                          </div>
+                          {e.content && <p className="text-sm text-muted-foreground mt-0.5 truncate">{e.content}</p>}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {confirmDeleteId === e.id ? (
+                            <>
+                              <button onClick={() => deleteEntry.mutate(e.id)}
+                                className="w-7 h-7 rounded-lg bg-destructive/10 text-destructive flex items-center justify-center">
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                              <button onClick={() => setConfirmDeleteId(null)}
+                                className="w-7 h-7 rounded-lg bg-muted text-muted-foreground flex items-center justify-center">
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button onClick={() => startEdit(e)}
+                                className="w-7 h-7 rounded-lg bg-muted text-muted-foreground flex items-center justify-center">
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button onClick={() => setConfirmDeleteId(e.id)}
+                                className="w-7 h-7 rounded-lg bg-muted text-muted-foreground flex items-center justify-center">
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )
               })}

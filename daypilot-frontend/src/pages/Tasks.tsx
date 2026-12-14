@@ -112,6 +112,7 @@ function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: () =
   const [editTitle, setEditTitle] = useState(task.title)
   const [showItems, setShowItems] = useState(false)
   const [newItemText, setNewItemText] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const { data: items = [] } = useQuery({
     queryKey: ['task-items', task.id],
@@ -193,18 +194,27 @@ function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: () =
             </div>
           </div>
 
-          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-            <button onClick={() => { setShowItems(s => !s) }} className="text-muted-foreground hover:text-foreground p-1">
+          <div className="flex items-center gap-1 shrink-0">
+            <button onClick={() => { setShowItems(s => !s) }} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground">
               <ChevronRight className={`w-4 h-4 transition-transform ${showItems ? 'rotate-90' : ''}`} />
             </button>
-            {!editing && (
-              <button onClick={() => setEditing(true)} className="text-muted-foreground hover:text-foreground p-1">
+            {!editing && !confirmDelete && (
+              <button onClick={() => setEditing(true)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground">
                 <Pencil className="w-3.5 h-3.5" />
               </button>
             )}
-            <button onClick={onDelete} className="text-muted-foreground hover:text-destructive p-1">
-              <Trash2 className="w-4 h-4" />
-            </button>
+            {confirmDelete ? (
+              <>
+                <button onClick={onDelete} className="px-2.5 h-8 rounded-lg bg-destructive text-destructive-foreground text-xs font-bold">Del</button>
+                <button onClick={() => setConfirmDelete(false)} className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : (
+              <button onClick={() => setConfirmDelete(true)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-destructive">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
