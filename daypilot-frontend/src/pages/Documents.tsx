@@ -218,6 +218,14 @@ export default function Documents() {
                     </div>
                   </button>
                 ))}
+                {/* New folder card */}
+                <button onClick={() => setShowNewFolder(true)}
+                  className="rounded-2xl border-2 border-dashed border-border active:scale-95 transition-transform flex flex-col items-center justify-center gap-2 min-h-[7.5rem] text-muted-foreground">
+                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">
+                    <Plus className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-medium">New Folder</span>
+                </button>
               </div>
             )}
           </>

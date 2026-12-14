@@ -50,14 +50,16 @@ export default function Calendar() {
   })
 
   return (
-    <div className="p-6 pb-24 lg:pb-6 max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Calendar</h1>
-        <Button onClick={() => setShowForm(true)} size="sm">
-          <Plus className="w-4 h-4 mr-1" /> Add Event
-        </Button>
+    <div className="min-h-screen bg-background">
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-5 pt-5 pb-4 flex items-center justify-between">
+        <h1 className="text-lg font-bold">Calendar</h1>
+        <button onClick={() => setShowForm(true)}
+          className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-medium">
+          <Plus className="w-4 h-4" /> Add Event
+        </button>
       </div>
 
+    <div className="p-5 pb-28 lg:pb-6 max-w-4xl mx-auto space-y-5">
       {showForm && (
         <AddEventForm
           onDone={() => { setShowForm(false); qc.invalidateQueries({ queryKey: ['calendar'] }) }}
@@ -204,6 +206,7 @@ export default function Calendar() {
           </CardContent>
         </Card>
       )}
+    </div>
     </div>
   )
 }

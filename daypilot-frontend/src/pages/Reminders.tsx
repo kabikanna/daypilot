@@ -33,36 +33,40 @@ export default function Reminders() {
   const past = reminders?.filter(r => r.status === 'SENT' || r.status === 'DISMISSED') ?? []
 
   return (
-    <div className="p-6 pb-24 lg:pb-6 max-w-3xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Reminders</h1>
-        <Button onClick={() => setShowForm(!showForm)} size="sm">
-          <Plus className="w-4 h-4 mr-1" /> New Reminder
-        </Button>
+    <div className="min-h-screen bg-background">
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-5 pt-5 pb-4 flex items-center justify-between">
+        <h1 className="text-lg font-bold">Reminders</h1>
+        <button onClick={() => setShowForm(!showForm)}
+          className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-medium">
+          <Plus className="w-4 h-4" /> New
+        </button>
       </div>
 
-      {showForm && (
-        <ReminderForm onDone={() => { setShowForm(false); qc.invalidateQueries({ queryKey: ['reminders'] }) }} />
-      )}
+      <div className="p-5 pb-28 lg:pb-6 max-w-3xl mx-auto space-y-4">
+        {showForm && (
+          <ReminderForm onDone={() => { setShowForm(false); qc.invalidateQueries({ queryKey: ['reminders'] }) }} />
+        )}
 
-      {pending.length === 0 && past.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground">
-          <Bell className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p>No reminders yet</p>
-        </div>
-      ) : (
-        <>
-          {pending.length > 0 && (
-            <div className="space-y-2">
-              <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Upcoming</h2>
-              {pending.map(r => (
-                <Card key={r.id} className={r.status === 'SNOOZED' ? 'opacity-70' : ''}>
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                      <Bell className="w-4 h-4 text-primary" />
+        {pending.length === 0 && past.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="w-20 h-20 rounded-3xl bg-muted flex items-center justify-center mb-4">
+              <Bell className="w-10 h-10 text-muted-foreground" />
+            </div>
+            <p className="font-semibold text-lg">No reminders yet</p>
+            <p className="text-sm text-muted-foreground mt-1">Tap New to set a reminder</p>
+          </div>
+        ) : (
+          <>
+            {pending.length > 0 && (
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground px-1">Upcoming</h2>
+                {pending.map(r => (
+                  <div key={r.id} className={`bg-card border border-border rounded-2xl px-4 py-3 flex items-center gap-3 ${r.status === 'SNOOZED' ? 'opacity-70' : ''}`}>
+                    <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                      <Bell className="w-5 h-5 text-primary" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm">{r.title}</p>
+                      <p className="font-semibold text-sm">{r.title}</p>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
                         <Clock className="w-3 h-3" />
                         {r.status === 'SNOOZED' && r.snoozedUntil
@@ -71,30 +75,30 @@ export default function Reminders() {
                         }
                       </div>
                     </div>
-                    <div className="flex gap-1 shrink-0">
+                    <div className="flex gap-1.5 shrink-0">
                       <button
                         onClick={() => snooze.mutate({ id: r.id, minutes: 10 })}
-                        className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground hover:bg-accent"
+                        className="text-xs px-2.5 py-1.5 rounded-lg bg-muted text-muted-foreground font-medium"
                       >
                         +10m
                       </button>
                       <button
                         onClick={() => dismiss.mutate(r.id)}
-                        className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground hover:bg-accent"
+                        className="text-xs px-2.5 py-1.5 rounded-lg bg-primary/10 text-primary font-medium"
                       >
                         Done
                       </button>
-                      <button onClick={() => del.mutate(r.id)} className="text-muted-foreground hover:text-destructive p-1">
-                        <Trash2 className="w-4 h-4" />
+                      <button onClick={() => del.mutate(r.id)} className="w-8 h-8 rounded-lg bg-destructive/10 flex items-center justify-center">
+                        <Trash2 className="w-4 h-4 text-destructive" />
                       </button>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }

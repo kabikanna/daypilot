@@ -195,23 +195,27 @@ export default function Notes() {
   const unpinned = filtered.filter(n => !n.pinned)
 
   return (
-    <div className="p-6 pb-24 lg:pb-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Notes</h1>
-        <Button onClick={() => setEditing({})} size="sm">
-          <Plus className="w-4 h-4 mr-1" /> New Note
-        </Button>
+    <div className="min-h-screen bg-background">
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-5 pt-5 pb-4">
+        <div className="flex items-center justify-between mb-3 max-w-5xl mx-auto">
+          <h1 className="text-lg font-bold">Notes</h1>
+          <button onClick={() => setEditing({})}
+            className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-medium">
+            <Plus className="w-4 h-4" /> New Note
+          </button>
+        </div>
+        <div className="relative max-w-5xl mx-auto">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search notes…"
+            className="pl-9"
+          />
+        </div>
       </div>
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search notes…"
-          className="pl-9"
-        />
-      </div>
+    <div className="p-5 pb-28 lg:pb-6 max-w-5xl mx-auto space-y-6">
 
       {isLoading ? (
         <div className="text-center py-16 text-muted-foreground">Loading…</div>
@@ -258,6 +262,7 @@ export default function Notes() {
           />
         )}
       </AnimatePresence>
+    </div>
     </div>
   )
 }

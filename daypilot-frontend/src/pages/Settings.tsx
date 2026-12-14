@@ -51,9 +51,12 @@ export default function Settings() {
   }
 
   return (
-    <div className="p-6 pb-24 lg:pb-6 max-w-2xl mx-auto space-y-6">
-      <h1 className="text-2xl font-bold">Settings</h1>
+    <div className="min-h-screen bg-background">
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-5 pt-5 pb-4">
+        <h1 className="text-lg font-bold">Settings</h1>
+      </div>
 
+    <div className="p-5 pb-28 lg:pb-6 max-w-2xl mx-auto space-y-5">
       {/* Profile */}
       <Card>
         <CardHeader>
@@ -210,6 +213,7 @@ export default function Settings() {
           )}
         </CardContent>
       </Card>
+    </div>
     </div>
   )
 }

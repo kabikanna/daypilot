@@ -22,23 +22,25 @@ export default function Analytics() {
   })) ?? []
 
   return (
-    <div className="p-6 pb-24 lg:pb-6 max-w-4xl mx-auto space-y-6">
-      <h1 className="text-2xl font-bold">Analytics</h1>
-
-      {/* Period toggle */}
-      <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
-        {(['weekly', 'monthly'] as const).map(p => (
-          <button
-            key={p}
-            onClick={() => setPeriod(p)}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all capitalize ${
-              period === p ? 'bg-background shadow-sm' : 'text-muted-foreground'
-            }`}
-          >
-            {p}
-          </button>
-        ))}
+    <div className="min-h-screen bg-background">
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-5 pt-5 pb-4 flex items-center justify-between">
+        <h1 className="text-lg font-bold">Analytics</h1>
+        <div className="flex gap-1 p-1 bg-muted rounded-full">
+          {(['weekly', 'monthly'] as const).map(p => (
+            <button
+              key={p}
+              onClick={() => setPeriod(p)}
+              className={`px-3 py-1 rounded-full text-xs font-medium transition-all capitalize ${
+                period === p ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground'
+              }`}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
       </div>
+
+    <div className="p-5 pb-28 lg:pb-6 max-w-4xl mx-auto space-y-5">
 
       {/* Task stats */}
       <div className="grid grid-cols-3 gap-4">
@@ -104,6 +106,7 @@ export default function Analytics() {
           </CardContent>
         </Card>
       )}
+    </div>
     </div>
   )
 }

@@ -50,16 +50,19 @@ export default function EmailAccounts() {
   const emails = activeTab === 'actionable' ? actionableEmails : allEmails
 
   return (
-    <div className="p-6 pb-24 lg:pb-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="min-h-screen bg-background">
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-5 pt-5 pb-4 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Email Inbox</h1>
-          <p className="text-muted-foreground text-sm mt-1">Connected accounts sync every hour</p>
+          <h1 className="text-lg font-bold">Email</h1>
+          <p className="text-xs text-muted-foreground">Accounts sync every hour</p>
         </div>
-        <Button onClick={() => setShowAddForm(true)} size="sm">
-          <Plus className="w-4 h-4 mr-1" /> Add Account
-        </Button>
+        <button onClick={() => setShowAddForm(true)}
+          className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-medium">
+          <Plus className="w-4 h-4" /> Add
+        </button>
       </div>
+
+    <div className="p-5 pb-28 lg:pb-6 max-w-5xl mx-auto space-y-5">
 
       {/* Add account form */}
       <AnimatePresence>
@@ -206,6 +209,7 @@ export default function EmailAccounts() {
           )}
         </div>
       </div>
+    </div>
     </div>
   )
 }
