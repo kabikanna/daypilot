@@ -126,6 +126,30 @@ export const documentsApi = {
   deleteFile: (id: string) => request<void>(`/documents/files/${id}`, { method: 'DELETE' }),
 }
 
+// Vehicles
+export const vehicleApi = {
+  getAll: () => request<any[]>('/vehicles'),
+  create: (data: any) => request<any>('/vehicles', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: any) => request<any>(`/vehicles/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  delete: (id: string) => request<void>(`/vehicles/${id}`, { method: 'DELETE' }),
+  getFuelLogs: (vehicleId: string) => request<any[]>(`/vehicles/${vehicleId}/fuel-logs`),
+  addFuelLog: (vehicleId: string, data: any) => request<any>(`/vehicles/${vehicleId}/fuel-logs`, { method: 'POST', body: JSON.stringify(data) }),
+  deleteFuelLog: (vehicleId: string, logId: string) => request<void>(`/vehicles/${vehicleId}/fuel-logs/${logId}`, { method: 'DELETE' }),
+  getServiceLogs: (vehicleId: string) => request<any[]>(`/vehicles/${vehicleId}/service-logs`),
+  addServiceLog: (vehicleId: string, data: any) => request<any>(`/vehicles/${vehicleId}/service-logs`, { method: 'POST', body: JSON.stringify(data) }),
+  deleteServiceLog: (vehicleId: string, logId: string) => request<void>(`/vehicles/${vehicleId}/service-logs/${logId}`, { method: 'DELETE' }),
+  getStats: (vehicleId: string) => request<any>(`/vehicles/${vehicleId}/stats`),
+}
+
+// Journal
+export const journalApi = {
+  getToday: () => request<any>('/journal/today').catch(() => null),
+  getMonth: (year: number, month: number) => request<any[]>(`/journal/month?year=${year}&month=${month}`),
+  upsert: (data: { mood: number; content: string; date: string }) =>
+    request<any>('/journal', { method: 'POST', body: JSON.stringify(data) }),
+  delete: (id: string) => request<void>(`/journal/${id}`, { method: 'DELETE' }),
+}
+
 // Notes
 export const notesApi = {
   getAll: () => request<Note[]>('/notes'),

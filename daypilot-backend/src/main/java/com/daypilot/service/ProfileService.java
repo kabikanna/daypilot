@@ -4,6 +4,10 @@ import com.daypilot.dto.request.UpdateProfileRequest;
 import com.daypilot.dto.response.ProfileResponse;
 import com.daypilot.entity.UserProfile;
 import com.daypilot.repository.*;
+import com.daypilot.repository.VehicleRepository;
+import com.daypilot.repository.FuelLogRepository;
+import com.daypilot.repository.ServiceLogRepository;
+import com.daypilot.repository.JournalEntryRepository;
 import com.daypilot.util.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,6 +31,10 @@ public class ProfileService {
     private final NotificationLogRepository notificationLogRepository;
     private final DocumentRepository documentRepository;
     private final DocumentFolderRepository documentFolderRepository;
+    private final VehicleRepository vehicleRepository;
+    private final FuelLogRepository fuelLogRepository;
+    private final ServiceLogRepository serviceLogRepository;
+    private final JournalEntryRepository journalEntryRepository;
 
     public ProfileResponse getProfile() {
         String userId = SecurityUtils.getCurrentUserId();
@@ -78,6 +86,10 @@ public class ProfileService {
         taskRepository.deleteByUserId(userId);
         documentRepository.deleteByUserId(userId);
         documentFolderRepository.deleteByUserId(userId);
+        fuelLogRepository.deleteByUserId(userId);
+        serviceLogRepository.deleteByUserId(userId);
+        vehicleRepository.deleteByUserId(userId);
+        journalEntryRepository.deleteByUserId(userId);
         profileRepository.deleteById(userId);
     }
 

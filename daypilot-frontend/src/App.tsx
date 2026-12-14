@@ -18,6 +18,8 @@ import EmailAccounts from '@/pages/EmailAccounts'
 import Notes from '@/pages/Notes'
 import Today from '@/pages/Today'
 import Documents from '@/pages/Documents'
+import Vehicles from '@/pages/Vehicles'
+import Journal from '@/pages/Journal'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -58,6 +60,8 @@ export default function App() {
             <Route path="today" element={<Today />} />
             <Route path="documents" element={<Documents />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="vehicles" element={<Vehicles />} />
+            <Route path="journal" element={<Journal />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
