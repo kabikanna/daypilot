@@ -33,6 +33,12 @@ public class VehicleController {
         return vehicleRepo.findByUserIdOrderByCreatedAtAsc(auth.getName());
     }
 
+    private LocalDate parseDate(Object val) {
+        if (val == null) return null;
+        String s = val.toString().trim();
+        return s.isEmpty() ? null : LocalDate.parse(s);
+    }
+
     @PostMapping
     public Vehicle create(@RequestBody Map<String, Object> body, Authentication auth) {
         Vehicle v = Vehicle.builder()
@@ -43,8 +49,8 @@ public class VehicleController {
                 .model((String) body.get("model"))
                 .yearOfMake(body.get("yearOfMake") != null ? ((Number) body.get("yearOfMake")).intValue() : null)
                 .plateNumber((String) body.get("plateNumber"))
-                .insuranceExpiry(body.get("insuranceExpiry") != null ? LocalDate.parse((String) body.get("insuranceExpiry")) : null)
-                .rcExpiry(body.get("rcExpiry") != null ? LocalDate.parse((String) body.get("rcExpiry")) : null)
+                .insuranceExpiry(parseDate(body.get("insuranceExpiry")))
+                .rcExpiry(parseDate(body.get("rcExpiry")))
                 .build();
         return vehicleRepo.save(v);
     }
@@ -58,8 +64,8 @@ public class VehicleController {
             if (body.get("model") != null) v.setModel((String) body.get("model"));
             if (body.get("yearOfMake") != null) v.setYearOfMake(((Number) body.get("yearOfMake")).intValue());
             if (body.get("plateNumber") != null) v.setPlateNumber((String) body.get("plateNumber"));
-            if (body.get("insuranceExpiry") != null) v.setInsuranceExpiry(LocalDate.parse((String) body.get("insuranceExpiry")));
-            if (body.get("rcExpiry") != null) v.setRcExpiry(LocalDate.parse((String) body.get("rcExpiry")));
+            if (body.containsKey("insuranceExpiry")) v.setInsuranceExpiry(parseDate(body.get("insuranceExpiry")));
+            if (body.containsKey("rcExpiry")) v.setRcExpiry(parseDate(body.get("rcExpiry")));
             return ResponseEntity.ok(vehicleRepo.save(v));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -127,7 +133,7 @@ public class VehicleController {
                 .cost(body.get("cost") != null ? new BigDecimal(body.get("cost").toString()) : null)
                 .odometerReading(body.get("odometerReading") != null ? ((Number) body.get("odometerReading")).intValue() : null)
                 .notes((String) body.get("notes"))
-                .nextServiceDate(body.get("nextServiceDate") != null ? LocalDate.parse((String) body.get("nextServiceDate")) : null)
+                .nextServiceDate(parseDate(body.get("nextServiceDate")))
                 .nextServiceKm(body.get("nextServiceKm") != null ? ((Number) body.get("nextServiceKm")).intValue() : null)
                 .build();
         return ResponseEntity.ok(serviceLogRepo.save(log));
