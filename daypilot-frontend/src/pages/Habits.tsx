@@ -36,14 +36,15 @@ export default function Habits() {
   })
 
   return (
-    <div className="p-6 pb-24 lg:pb-6 max-w-3xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Habits</h1>
-        <Button onClick={() => setShowForm(!showForm)} size="sm">
-          <Plus className="w-4 h-4 mr-1" /> New Habit
+    <div className="pb-28 lg:pb-6 max-w-3xl mx-auto">
+      <div className="px-5 pt-6 pb-4 flex items-center justify-between">
+        <h1 className="text-2xl font-bold tracking-tight">Habits</h1>
+        <Button onClick={() => setShowForm(!showForm)} size="sm" className="rounded-xl h-9 px-4 gap-1.5">
+          <Plus className="w-4 h-4" /> Add
         </Button>
       </div>
 
+      <div className="px-4 space-y-4">
       {showForm && (
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
           <HabitForm onDone={() => { setShowForm(false); qc.invalidateQueries({ queryKey: ['habits'] }) }} />
@@ -56,8 +57,9 @@ export default function Habits() {
         </div>
       ) : habits?.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground">
-          <Flame className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p>No habits yet. Build your first one!</p>
+          <div className="text-5xl mb-3">🔥</div>
+          <p className="font-medium">No habits yet</p>
+          <p className="text-sm mt-1">Build your first streak!</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -125,6 +127,7 @@ export default function Habits() {
           ))}
         </div>
       )}
+      </div>
     </div>
   )
 }

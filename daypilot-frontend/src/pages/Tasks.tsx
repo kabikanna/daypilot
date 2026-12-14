@@ -35,47 +35,54 @@ export default function Tasks() {
   const tasks = tab === 'today' ? todayTasks : tab === 'all' ? allTasks : tab === 'completed' ? completedTasks : overdueTasks
 
   return (
-    <div className="p-6 pb-24 lg:pb-6 max-w-3xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Tasks</h1>
-        <Button onClick={() => setShowForm(true)} size="sm">
-          <Plus className="w-4 h-4 mr-1" /> Add Task
+    <div className="pb-28 lg:pb-6 max-w-3xl mx-auto">
+      {/* Header */}
+      <div className="px-5 pt-6 pb-4 flex items-center justify-between">
+        <h1 className="text-2xl font-bold tracking-tight">Tasks</h1>
+        <Button onClick={() => setShowForm(true)} size="sm" className="rounded-xl h-9 px-4 gap-1.5">
+          <Plus className="w-4 h-4" /> Add
         </Button>
       </div>
 
       {/* Quick Add Form */}
-      <AnimatePresence>
-        {showForm && (
-          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-            <QuickAddTask onDone={() => { setShowForm(false); qc.invalidateQueries({ queryKey: ['tasks'] }) }} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="px-4">
+        <AnimatePresence>
+          {showForm && (
+            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="mb-4">
+              <QuickAddTask onDone={() => { setShowForm(false); qc.invalidateQueries({ queryKey: ['tasks'] }) }} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
-        {(['today', 'all', 'overdue', 'completed'] as const).map(t => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all capitalize ${
-              tab === t ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {t}
-            {t === 'overdue' && overdueTasks?.length ? (
-              <span className="ml-1 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5">{overdueTasks.length}</span>
-            ) : null}
-          </button>
-        ))}
+      {/* Tabs - scrollable on mobile */}
+      <div className="px-4 mb-4">
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {(['today', 'all', 'overdue', 'completed'] as const).map(t => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all capitalize whitespace-nowrap ${
+                tab === t
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-muted text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t}
+              {t === 'overdue' && overdueTasks?.length ? (
+                <span className={`ml-1.5 text-xs rounded-full px-1.5 py-0.5 ${tab === t ? 'bg-white/20' : 'bg-red-500 text-white'}`}>{overdueTasks.length}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Task list */}
-      <div className="space-y-2">
+      <div className="px-4 space-y-2 pb-4">
         {!tasks?.length ? (
           <div className="text-center py-16 text-muted-foreground">
-            <Circle className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>No tasks here</p>
+            <div className="text-5xl mb-3">📋</div>
+            <p className="font-medium">No tasks here</p>
           </div>
         ) : (
           tasks.map(task => (

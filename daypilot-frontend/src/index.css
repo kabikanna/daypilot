@@ -56,6 +56,13 @@
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  html {
+    scroll-behavior: smooth;
   }
 }
 
@@ -76,4 +83,31 @@
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
+}
+
+/* Safe area insets for iPhone notch / home bar */
+.safe-area-pb {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.safe-area-pt {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Mobile page container */
+.mobile-page {
+  @apply px-4 pb-28 pt-4 max-w-2xl mx-auto;
+}
+@media (min-width: 1024px) {
+  .mobile-page {
+    @apply px-6 pb-6;
+  }
+}
+
+/* Touch-friendly active states */
+@media (hover: none) {
+  button:active, a:active {
+    opacity: 0.75;
+    transform: scale(0.97);
+    transition: opacity 0.1s, transform 0.1s;
+  }
 }

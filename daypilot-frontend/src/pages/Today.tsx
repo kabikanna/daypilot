@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { CheckCircle2, Circle, Flame, Sun, Loader2 } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
 import { tasksApi, habitsApi } from '@/services/api'
 import { toast } from '@/hooks/use-toast'
 import { priorityColor } from '@/lib/utils'
@@ -15,30 +16,34 @@ function TaskRow({ task, completing, onComplete }: {
   return (
     <motion.div
       layout
-      className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
-        done ? 'opacity-50 bg-muted/40' : 'bg-card'
+      className={`flex items-center gap-3 px-4 py-3.5 border-b border-border/40 last:border-0 transition-colors ${
+        done ? 'bg-muted/30' : 'active:bg-accent/40'
       }`}
     >
       <button
         onClick={() => !done && onComplete(task.id)}
         disabled={done || completing}
-        className="shrink-0 text-muted-foreground hover:text-primary transition-colors disabled:cursor-not-allowed"
+        className={`shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
+          done
+            ? 'border-green-500 bg-green-500/10'
+            : 'border-muted-foreground/40 hover:border-primary hover:bg-primary/10'
+        } disabled:cursor-not-allowed`}
       >
         {completing
-          ? <Loader2 className="w-5 h-5 animate-spin" />
+          ? <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
           : done
-            ? <CheckCircle2 className="w-5 h-5 text-green-500" />
-            : <Circle className="w-5 h-5" />
+            ? <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+            : null
         }
       </button>
       <div className="flex-1 min-w-0">
         <p className={`text-sm font-medium truncate ${done ? 'line-through text-muted-foreground' : ''}`}>
           {task.title}
         </p>
-        {task.category && <p className="text-xs text-muted-foreground">{task.category}</p>}
+        {task.category && <p className="text-xs text-muted-foreground mt-0.5">{task.category}</p>}
       </div>
-      <span className={`text-xs font-medium shrink-0 ${priorityColor(task.priority)}`}>
-        {task.priority}
+      <span className={`text-xs font-semibold shrink-0 ${priorityColor(task.priority)}`}>
+        {task.priority[0]}
       </span>
     </motion.div>
   )
@@ -49,39 +54,46 @@ function HabitRow({ habit, toggling, onToggle }: {
   toggling: boolean
   onToggle: (id: string) => void
 }) {
+  const done = habit.completedToday
   return (
     <motion.div
       layout
-      className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
-        habit.completedToday ? 'opacity-50 bg-muted/40' : 'bg-card'
+      className={`flex items-center gap-3 px-4 py-3.5 border-b border-border/40 last:border-0 transition-colors ${
+        done ? 'bg-muted/30' : 'active:bg-accent/40'
       }`}
     >
-      <button
-        onClick={() => onToggle(habit.id)}
-        disabled={toggling}
-        className="shrink-0 text-muted-foreground hover:text-orange-500 transition-colors disabled:cursor-not-allowed"
+      <div
+        className="w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0"
+        style={{ backgroundColor: habit.color ? `${habit.color}20` : 'hsl(var(--primary)/0.12)' }}
       >
-        {toggling
-          ? <Loader2 className="w-5 h-5 animate-spin" />
-          : habit.completedToday
-            ? <CheckCircle2 className="w-5 h-5 text-green-500" />
-            : <Circle className="w-5 h-5" />
-        }
-      </button>
+        {habit.icon || '⚡'}
+      </div>
       <div className="flex-1 min-w-0">
-        <p className={`text-sm font-medium truncate ${habit.completedToday ? 'line-through text-muted-foreground' : ''}`}>
-          {habit.icon && <span className="mr-1">{habit.icon}</span>}
+        <p className={`text-sm font-medium truncate ${done ? 'line-through text-muted-foreground' : ''}`}>
           {habit.title}
         </p>
         {habit.currentStreak > 0 && (
-          <p className="text-xs text-orange-500 flex items-center gap-1">
-            <Flame className="w-3 h-3" /> {habit.currentStreak} day streak
+          <p className="text-xs text-orange-500 flex items-center gap-1 mt-0.5">
+            <Flame className="w-3 h-3" /> {habit.currentStreak}d streak
           </p>
         )}
       </div>
-      <span className="text-xs text-muted-foreground shrink-0 capitalize">
-        {habit.frequencyType.toLowerCase()}
-      </span>
+      <button
+        onClick={() => onToggle(habit.id)}
+        disabled={toggling}
+        className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all shrink-0 ${
+          done
+            ? 'bg-primary border-primary text-primary-foreground'
+            : 'border-muted-foreground/40 hover:border-primary'
+        } disabled:cursor-not-allowed`}
+      >
+        {toggling
+          ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          : done
+            ? <span className="text-xs font-bold text-primary-foreground">✓</span>
+            : null
+        }
+      </button>
     </motion.div>
   )
 }
@@ -125,99 +137,126 @@ export default function Today() {
   const doneItems = completedTasks.length + completedHabits.length
   const percent = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0
 
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric',
+  })
+
+  const allDone = totalItems > 0 && doneItems === totalItems
 
   return (
-    <div className="p-6 pb-24 lg:pb-6 max-w-2xl mx-auto space-y-6">
+    <div className="pb-28 lg:pb-6 max-w-2xl mx-auto">
       {/* Header */}
-      <div>
-        <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
-          <Sun className="w-4 h-4" /> {today}
+      <div className="px-5 pt-6 pb-5 bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-transparent">
+        <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs font-medium mb-1">
+          <Sun className="w-3.5 h-3.5" />
+          <span>{today}</span>
         </div>
-        <h1 className="text-2xl font-bold">Today</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Today</h1>
+
+        {totalItems > 0 && (
+          <div className="mt-4">
+            <div className="flex justify-between text-xs mb-1.5">
+              <span className="text-muted-foreground">{doneItems} of {totalItems} done</span>
+              <span className="font-semibold text-foreground">{percent}%</span>
+            </div>
+            <div className="h-2 rounded-full bg-primary/15 overflow-hidden">
+              <motion.div
+                className="h-full rounded-full bg-primary"
+                initial={{ width: 0 }}
+                animate={{ width: `${percent}%` }}
+                transition={{ duration: 0.5, ease: 'easeOut' }}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Progress bar */}
-      {totalItems > 0 && (
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-xs text-muted-foreground">
-            <span>{doneItems} of {totalItems} done</span>
-            <span>{percent}%</span>
+      <div className="px-4 space-y-4 mt-3">
+        {/* Tasks */}
+        {tasks.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-2 px-1">
+              <h2 className="text-sm font-semibold">Tasks</h2>
+              <span className="text-xs text-muted-foreground">
+                {completedTasks.length}/{tasks.length} done
+              </span>
+            </div>
+            <Card className="overflow-hidden border-border/50">
+              <CardContent className="p-0">
+                <AnimatePresence>
+                  {pendingTasks.map(t => (
+                    <TaskRow
+                      key={t.id}
+                      task={t}
+                      completing={completeTask.isPending && completeTask.variables === t.id}
+                      onComplete={id => completeTask.mutate(id)}
+                    />
+                  ))}
+                  {completedTasks.map(t => (
+                    <TaskRow key={t.id} task={t} completing={false} onComplete={() => {}} />
+                  ))}
+                </AnimatePresence>
+              </CardContent>
+            </Card>
+          </section>
+        )}
+
+        {/* Habits */}
+        {todayHabits.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-2 px-1">
+              <h2 className="text-sm font-semibold">Habits</h2>
+              <span className="text-xs text-muted-foreground">
+                {completedHabits.length}/{todayHabits.length} done
+              </span>
+            </div>
+            <Card className="overflow-hidden border-border/50">
+              <CardContent className="p-0">
+                <AnimatePresence>
+                  {todayHabits.filter(h => !h.completedToday).map(h => (
+                    <HabitRow
+                      key={h.id}
+                      habit={h}
+                      toggling={toggleHabit.isPending && toggleHabit.variables === h.id}
+                      onToggle={id => toggleHabit.mutate(id)}
+                    />
+                  ))}
+                  {todayHabits.filter(h => h.completedToday).map(h => (
+                    <HabitRow
+                      key={h.id}
+                      habit={h}
+                      toggling={toggleHabit.isPending && toggleHabit.variables === h.id}
+                      onToggle={id => toggleHabit.mutate(id)}
+                    />
+                  ))}
+                </AnimatePresence>
+              </CardContent>
+            </Card>
+          </section>
+        )}
+
+        {totalItems === 0 && (
+          <div className="text-center py-16 text-muted-foreground">
+            <div className="text-5xl mb-4">🌅</div>
+            <p className="font-medium">Nothing scheduled yet</p>
+            <p className="text-sm mt-1">Add tasks or habits to get started!</p>
           </div>
-          <div className="h-2 rounded-full bg-muted overflow-hidden">
-            <motion.div
-              className="h-full rounded-full bg-primary"
-              initial={{ width: 0 }}
-              animate={{ width: `${percent}%` }}
-              transition={{ duration: 0.5, ease: 'easeOut' }}
-            />
-          </div>
-        </div>
-      )}
+        )}
 
-      {/* Tasks section */}
-      {tasks.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            Tasks ({completedTasks.length}/{tasks.length})
-          </h2>
-          <AnimatePresence>
-            {pendingTasks.map(t => (
-              <TaskRow
-                key={t.id}
-                task={t}
-                completing={completeTask.isPending && completeTask.variables === t.id}
-                onComplete={id => completeTask.mutate(id)}
-              />
-            ))}
-            {completedTasks.map(t => (
-              <TaskRow key={t.id} task={t} completing={false} onComplete={() => {}} />
-            ))}
-          </AnimatePresence>
-        </section>
-      )}
+        {allDone && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="text-center py-6 rounded-2xl bg-green-500/10 border border-green-500/20"
+          >
+            <div className="text-3xl mb-1.5">🎉</div>
+            <p className="text-sm font-semibold text-green-600 dark:text-green-400">All done for today!</p>
+            <p className="text-xs text-muted-foreground mt-1">Great work, keep it up!</p>
+          </motion.div>
+        )}
 
-      {/* Habits section */}
-      {todayHabits.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            Habits ({completedHabits.length}/{todayHabits.length})
-          </h2>
-          <AnimatePresence>
-            {todayHabits.filter(h => !h.completedToday).map(h => (
-              <HabitRow
-                key={h.id}
-                habit={h}
-                toggling={toggleHabit.isPending && toggleHabit.variables === h.id}
-                onToggle={id => toggleHabit.mutate(id)}
-              />
-            ))}
-            {todayHabits.filter(h => h.completedToday).map(h => (
-              <HabitRow
-                key={h.id}
-                habit={h}
-                toggling={toggleHabit.isPending && toggleHabit.variables === h.id}
-                onToggle={id => toggleHabit.mutate(id)}
-              />
-            ))}
-          </AnimatePresence>
-        </section>
-      )}
-
-      {totalItems === 0 && (
-        <div className="text-center py-16 text-muted-foreground">
-          <p className="text-4xl mb-3">🌅</p>
-          <p>Nothing scheduled for today.</p>
-          <p className="text-sm mt-1">Add tasks or habits to get started!</p>
-        </div>
-      )}
-
-      {totalItems > 0 && doneItems === totalItems && (
-        <div className="text-center py-6">
-          <p className="text-2xl mb-1">🎉</p>
-          <p className="text-sm font-medium text-green-600 dark:text-green-400">All done for today!</p>
-        </div>
-      )}
+        <div className="h-2" />
+      </div>
     </div>
   )
 }
