@@ -18,14 +18,16 @@ function notifyListeners() {
   toastListeners.forEach(listener => listener([...toastStore]))
 }
 
+function dismissToast(id: string) {
+  toastStore = toastStore.filter(t => t.id !== id)
+  notifyListeners()
+}
+
 export function toast(options: Omit<Toast, 'id'>) {
   const id = String(++toastCount)
   toastStore = [...toastStore, { ...options, id }]
   notifyListeners()
-  setTimeout(() => {
-    toastStore = toastStore.filter(t => t.id !== id)
-    notifyListeners()
-  }, 4000)
+  setTimeout(() => dismissToast(id), 3500)
 }
 
 export function useToast() {
@@ -42,5 +44,5 @@ export function useToast() {
 
   useState(subscribe)
 
-  return { toasts, toast }
+  return { toasts, toast, dismiss: dismissToast }
 }

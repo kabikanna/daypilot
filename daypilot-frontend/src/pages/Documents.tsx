@@ -42,6 +42,8 @@ export default function Documents() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewType, setPreviewType] = useState('')
   const [previewName, setPreviewName] = useState('')
+  const [confirmDeleteFile, setConfirmDeleteFile] = useState<string | null>(null)
+  const [confirmDeleteFolder, setConfirmDeleteFolder] = useState(false)
 
   const { data: folders = [] } = useQuery({ queryKey: ['doc-folders'], queryFn: documentsApi.getFolders })
   const { data: files = [] } = useQuery({
@@ -233,10 +235,23 @@ export default function Documents() {
                   <p className="text-white/70 text-sm">{(files as any[]).length} documents</p>
                 </div>
               </div>
-              <button onClick={() => { if (confirm('Delete this folder and all files?')) deleteFolder.mutate(selectedFolder.id) }}
-                className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
-                <Trash2 className="w-4 h-4 text-white" />
-              </button>
+              {confirmDeleteFolder ? (
+                <div className="flex items-center gap-2">
+                  <button onClick={() => { deleteFolder.mutate(selectedFolder.id); setConfirmDeleteFolder(false) }}
+                    className="px-3 py-1.5 rounded-full bg-white text-red-600 text-xs font-bold">
+                    Delete
+                  </button>
+                  <button onClick={() => setConfirmDeleteFolder(false)}
+                    className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                    <X className="w-4 h-4 text-white" />
+                  </button>
+                </div>
+              ) : (
+                <button onClick={() => setConfirmDeleteFolder(true)}
+                  className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+                  <Trash2 className="w-4 h-4 text-white" />
+                </button>
+              )}
             </div>
 
             {(files as any[]).length === 0 ? (
@@ -265,15 +280,31 @@ export default function Documents() {
                         {formatSize(f.fileSize)} · {new Date(f.createdAt).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </p>
                     </div>
-                    <div className="flex gap-1">
-                      <button onClick={() => handlePreview(f.filePath, f.fileType, f.name)}
-                        className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-                        <Eye className="w-4 h-4 text-primary" />
-                      </button>
-                      <button onClick={() => deleteFile.mutate({ id: f.id, filePath: f.filePath })}
-                        className="w-9 h-9 rounded-xl bg-destructive/10 flex items-center justify-center">
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                      </button>
+                    <div className="flex gap-1 items-center">
+                      {confirmDeleteFile === f.id ? (
+                        <>
+                          <button
+                            onClick={() => { deleteFile.mutate({ id: f.id, filePath: f.filePath }); setConfirmDeleteFile(null) }}
+                            className="px-3 h-9 rounded-xl bg-destructive text-destructive-foreground text-xs font-bold">
+                            Delete
+                          </button>
+                          <button onClick={() => setConfirmDeleteFile(null)}
+                            className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center">
+                            <X className="w-4 h-4" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button onClick={() => handlePreview(f.filePath, f.fileType, f.name)}
+                            className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                            <Eye className="w-4 h-4 text-primary" />
+                          </button>
+                          <button onClick={() => setConfirmDeleteFile(f.id)}
+                            className="w-9 h-9 rounded-xl bg-destructive/10 flex items-center justify-center">
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
