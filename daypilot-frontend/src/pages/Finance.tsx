@@ -4,7 +4,7 @@ import { financeApi } from '@/services/api'
 import type { BankAccount, CreditCard, Loan, SalaryProfile, FinanceTransaction, FinanceOverview } from '@/types'
 import { format, addMonths, subMonths, parseISO, differenceInMonths } from 'date-fns'
 import {
-  ChevronLeft, ChevronRight, Plus, Pencil, Trash2, X, Check,
+  ChevronLeft, ChevronRight, ChevronDown, Plus, Pencil, Trash2, X, Check,
   Wallet, CreditCard as CreditCardIcon, Building2, IndianRupee,
   TrendingDown, TrendingUp, PiggyBank, AlertCircle, Briefcase
 } from 'lucide-react'
@@ -633,6 +633,53 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 const inp = 'w-full text-base md:text-sm bg-muted/50 border border-border rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/50'
 
+// ── Custom Select ─────────────────────────────────────────────────
+
+type SelectOpt = { value: string; label: string }
+type SelectGroup = { label: string; options: SelectOpt[] }
+
+function CustomSelect({ value, onChange, placeholder, options, groups, nullable }: {
+  value: string; onChange: (v: string) => void; placeholder?: string
+  options?: SelectOpt[]; groups?: SelectGroup[]; nullable?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const allOpts = groups ? groups.flatMap(g => g.options) : (options ?? [])
+  const selected = allOpts.find(o => o.value === value)
+
+  const renderOption = (o: SelectOpt) => (
+    <button key={o.value} type="button"
+      onClick={() => { onChange(o.value); setOpen(false) }}
+      className={cn(
+        'w-full text-left px-3 py-2.5 text-sm flex items-center justify-between gap-2 transition-colors',
+        value === o.value ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-muted/70'
+      )}>
+      <span className="flex-1 truncate">{o.label}</span>
+      {value === o.value && <Check className="w-3.5 h-3.5 shrink-0" />}
+    </button>
+  )
+
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(o => !o)}
+        className={cn(inp, 'flex items-center justify-between text-left gap-2', !value && 'text-muted-foreground')}>
+        <span className="flex-1 truncate">{selected?.label ?? placeholder ?? 'Select…'}</span>
+        <ChevronDown className={cn('w-4 h-4 shrink-0 text-muted-foreground transition-transform duration-150', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="mt-1 border border-border rounded-xl overflow-hidden bg-background shadow-md">
+          {nullable && renderOption({ value: '', label: '— None —' })}
+          {groups ? groups.map(g => (
+            <div key={g.label}>
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pt-2.5 pb-1 bg-muted/50 border-b border-border">{g.label}</p>
+              {g.options.map(renderOption)}
+            </div>
+          )) : (options ?? []).map(renderOption)}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Transaction Modal ─────────────────────────────────────────────
 
 const CUSTOM_CATS_KEY = 'finance_custom_cats'
@@ -707,17 +754,15 @@ function TxnModal({ txn, ym: _ym, onClose, onSaved, bankAccounts, creditCards }:
         </div>
       </Field>
       <Field label="Category">
-        <select value={category} onChange={e => setCategory(e.target.value)} className={inp}>
-          <option value="">Select category</option>
-          {extraCats.length > 0 && (
-            <optgroup label="My Categories">
-              {extraCats.map(c => <option key={c} value={c}>{c}</option>)}
-            </optgroup>
-          )}
-          <optgroup label="Common">
-            {baseCats.map(c => <option key={c} value={c}>{c}</option>)}
-          </optgroup>
-        </select>
+        <CustomSelect
+          value={category}
+          onChange={setCategory}
+          placeholder="Select category"
+          groups={[
+            ...(extraCats.length > 0 ? [{ label: 'My Categories', options: extraCats.map(c => ({ value: c, label: c })) }] : []),
+            { label: 'Common', options: baseCats.map(c => ({ value: c, label: c })) },
+          ]}
+        />
         {showCatInput ? (
           <div className="flex gap-1 mt-1.5">
             <input autoFocus value={newCat} onChange={e => setNewCat(e.target.value)}
@@ -753,38 +798,28 @@ function TxnModal({ txn, ym: _ym, onClose, onSaved, bankAccounts, creditCards }:
         <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inp} />
       </Field>
       <Field label={type === 'EXPENSE' ? 'Paid from (optional)' : 'Credited to (optional)'}>
-        <select value={accountVal} onChange={e => setAccountVal(e.target.value)} className={inp}>
-          <option value="">— None —</option>
-          {type === 'EXPENSE' ? (
-            <>
-              {bankAccounts.length > 0 && (
-                <optgroup label="Bank Accounts">
-                  {bankAccounts.map(a => (
-                    <option key={a.id} value={`bank:${a.id}`}>{a.accountName} ({a.bankName})</option>
-                  ))}
-                </optgroup>
-              )}
-              {creditCards.length > 0 && (
-                <optgroup label="Credit Cards">
-                  {creditCards.map(c => (
-                    <option key={c.id} value={`card:${c.id}`}>
-                      {c.cardName}{c.lastFourDigits ? ` ····${c.lastFourDigits}` : ''} ({c.bankName})
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </>
-          ) : (
-            bankAccounts.map(a => (
-              <option key={a.id} value={`bank:${a.id}`}>{a.accountName} ({a.bankName})</option>
-            ))
-          )}
-        </select>
+        <CustomSelect
+          value={accountVal}
+          onChange={setAccountVal}
+          placeholder="— None —"
+          nullable
+          groups={type === 'EXPENSE' ? [
+            ...(bankAccounts.length > 0 ? [{ label: 'Bank Accounts', options: bankAccounts.map(a => ({ value: `bank:${a.id}`, label: `${a.accountName} · ${a.bankName}` })) }] : []),
+            ...(creditCards.length > 0 ? [{ label: 'Credit Cards', options: creditCards.map(c => ({ value: `card:${c.id}`, label: `${c.cardName}${c.lastFourDigits ? ` ····${c.lastFourDigits}` : ''} · ${c.bankName}` })) }] : []),
+          ] : undefined}
+          options={type === 'INCOME' ? bankAccounts.map(a => ({ value: `bank:${a.id}`, label: `${a.accountName} · ${a.bankName}` })) : undefined}
+        />
       </Field>
       <Field label="Payment Method">
-        <select value={method} onChange={e => setMethod(e.target.value as typeof PAYMENT_METHODS[number])} className={inp}>
-          {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
-        </select>
+        <div className="grid grid-cols-5 gap-1.5">
+          {PAYMENT_METHODS.map(m => (
+            <button key={m} type="button" onClick={() => setMethod(m)}
+              className={cn('py-2 rounded-xl text-xs font-medium transition-colors',
+                method === m ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80')}>
+              {m}
+            </button>
+          ))}
+        </div>
       </Field>
       <Field label="Description (optional)">
         <input value={desc} onChange={e => setDesc(e.target.value)} placeholder="e.g. Swiggy order" className={inp} />
@@ -823,9 +858,15 @@ function BankModal({ account, onClose, onSaved }: {
         <input value={accountName} onChange={e => setAccountName(e.target.value)} placeholder="e.g. Salary Account" className={inp} />
       </Field>
       <Field label="Account Type">
-        <select value={accountType} onChange={e => setAccountType(e.target.value as typeof ACCOUNT_TYPES[number])} className={inp}>
-          {ACCOUNT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-        </select>
+        <div className="grid grid-cols-4 gap-1.5">
+          {ACCOUNT_TYPES.map(t => (
+            <button key={t} type="button" onClick={() => setAccountType(t)}
+              className={cn('py-2 rounded-xl text-xs font-medium transition-colors',
+                accountType === t ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80')}>
+              {t}
+            </button>
+          ))}
+        </div>
       </Field>
       <Field label="Last 4 Digits (optional)">
         <input value={lastFour} onChange={e => setLastFour(e.target.value.slice(0, 4))} placeholder="1234" maxLength={4} className={inp} />
@@ -929,9 +970,15 @@ function LoanModal({ loan, onClose, onSaved }: {
   return (
     <ModalShell title={loan ? 'Edit Loan' : 'Add Loan / EMI'} onClose={onClose} onSubmit={save}>
       <Field label="Loan Type">
-        <select value={loanType} onChange={e => setLoanType(e.target.value as typeof LOAN_TYPES[number])} className={inp}>
-          {LOAN_TYPES.map(t => <option key={t} value={t}>{t} LOAN</option>)}
-        </select>
+        <div className="grid grid-cols-3 gap-1.5">
+          {LOAN_TYPES.map(t => (
+            <button key={t} type="button" onClick={() => setLoanType(t)}
+              className={cn('py-2 rounded-xl text-xs font-medium transition-colors',
+                loanType === t ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80')}>
+              {t}
+            </button>
+          ))}
+        </div>
       </Field>
       <Field label="Lender / Bank">
         <input value={lender} onChange={e => setLender(e.target.value)} placeholder="e.g. SBI Home Loan" className={inp} />
