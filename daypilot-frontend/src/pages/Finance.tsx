@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { financeApi } from '@/services/api'
 import type { BankAccount, CreditCard, Loan, SalaryProfile, FinanceTransaction, FinanceOverview } from '@/types'
-import { format, addMonths, subMonths, parseISO, differenceInMonths } from 'date-fns'
+import { format, addMonths, subMonths, parseISO, differenceInMonths, isBefore } from 'date-fns'
 import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, Pencil, Trash2, X, Check,
   Wallet, CreditCard as CreditCardIcon, Building2, IndianRupee,
@@ -46,6 +46,7 @@ export default function Finance() {
   const [showAddLoan, setShowAddLoan] = useState(false)
   const [editLoan, setEditLoan] = useState<Loan | null>(null)
   const [deleteLoanId, setDeleteLoanId] = useState<string | null>(null)
+  const [expandedLoanId, setExpandedLoanId] = useState<string | null>(null)
   const [showSalaryForm, setShowSalaryForm] = useState(false)
 
   const qc = useQueryClient()
@@ -367,6 +368,7 @@ export default function Finance() {
               <div className="space-y-2">
                 {loans.map(l => {
                   const monthsLeft = l.endDate ? Math.max(0, differenceInMonths(parseISO(l.endDate), new Date())) : null
+                  const isExpanded = expandedLoanId === l.id
                   return (
                     <div key={l.id} className="p-3 bg-card border border-border rounded-xl">
                       <div className="flex items-start justify-between">
@@ -404,6 +406,14 @@ export default function Finance() {
                           )}
                         </div>
                       </div>
+                      {/* Loan Slice Tracker toggle */}
+                      <button
+                        onClick={() => setExpandedLoanId(isExpanded ? null : l.id)}
+                        className="mt-2.5 w-full flex items-center justify-center gap-1.5 text-xs text-primary/80 hover:text-primary font-medium border border-primary/20 rounded-lg py-1.5 transition-colors hover:bg-primary/5">
+                        <span>Loan Tracker</span>
+                        <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', isExpanded && 'rotate-180')} />
+                      </button>
+                      {isExpanded && <LoanSlicePanel loan={l} />}
                     </div>
                   )
                 })}
@@ -596,6 +606,137 @@ function SalaryRow({ label, value, red }: { label: string; value: string; red?: 
       <span className="text-muted-foreground text-sm">{label}</span>
       <span className={cn('font-medium text-sm text-right', red && 'text-red-500')}>{value}</span>
     </>
+  )
+}
+
+// ── Loan Slice Tracker ────────────────────────────────────────────
+
+function calculateLoanSlice(loan: Loan) {
+  const { principalAmount, outstandingBalance, emiAmount } = loan
+
+  if (loan.startDate && loan.interestRate != null && emiAmount > 0 && principalAmount > 0) {
+    const r = (loan.interestRate / 12) / 100
+    let bal = principalAmount
+    let paidPrincipal = 0
+    let paidInterest = 0
+    const rows: { month: string; principal: number; interest: number; balance: number }[] = []
+
+    let cur = parseISO(loan.startDate)
+    const today = new Date()
+
+    while (bal > 0.5 && isBefore(cur, today)) {
+      const intComp = r > 0 ? bal * r : 0
+      const prinComp = Math.min(emiAmount - intComp, bal)
+      if (prinComp <= 0) break
+      bal -= prinComp
+      paidPrincipal += prinComp
+      paidInterest += intComp
+      rows.push({ month: format(cur, 'MMM yy'), principal: prinComp, interest: intComp, balance: Math.max(0, bal) })
+      cur = addMonths(cur, 1)
+    }
+
+    return {
+      calculated: true, monthsPaid: rows.length,
+      paidPrincipal, paidInterest, totalPaid: paidPrincipal + paidInterest,
+      outstanding: Math.max(0, bal),
+      paidPercent: (paidPrincipal / principalAmount) * 100,
+      recentRows: rows.slice(-5).reverse(),
+    }
+  }
+
+  // fallback — use manually updated outstandingBalance
+  const paidPrincipal = Math.max(0, principalAmount - outstandingBalance)
+  const monthsPaid = loan.startDate ? Math.max(0, differenceInMonths(new Date(), parseISO(loan.startDate))) : null
+  const totalPaid = monthsPaid != null && emiAmount > 0 ? monthsPaid * emiAmount : null
+  const paidInterest = totalPaid != null ? totalPaid - paidPrincipal : null
+
+  return {
+    calculated: false, monthsPaid,
+    paidPrincipal, paidInterest, totalPaid,
+    outstanding: outstandingBalance,
+    paidPercent: principalAmount > 0 ? (paidPrincipal / principalAmount) * 100 : 0,
+    recentRows: [] as { month: string; principal: number; interest: number; balance: number }[],
+  }
+}
+
+function LoanSlicePanel({ loan }: { loan: Loan }) {
+  const s = calculateLoanSlice(loan)
+  const paidPct = Math.min(s.paidPercent, 100)
+
+  return (
+    <div className="mt-3 pt-3 border-t border-border space-y-3">
+      {/* Progress */}
+      <div>
+        <div className="flex justify-between text-xs mb-1.5">
+          <span className="text-muted-foreground">Paid off</span>
+          <span className="font-semibold">{paidPct.toFixed(1)}%</span>
+        </div>
+        <div className="h-2.5 bg-muted rounded-full overflow-hidden">
+          <div className={cn('h-full rounded-full transition-all',
+            paidPct > 70 ? 'bg-green-500' : paidPct > 30 ? 'bg-blue-500' : 'bg-primary')}
+            style={{ width: `${paidPct}%` }} />
+        </div>
+        <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+          <span>₹0</span><span>{inr(loan.principalAmount)}</span>
+        </div>
+      </div>
+
+      {/* Stats grid */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="p-2.5 bg-green-50 dark:bg-green-950/30 rounded-xl">
+          <p className="text-[10px] text-muted-foreground mb-0.5">Principal Paid</p>
+          <p className="text-sm font-bold text-green-700 dark:text-green-400">{inr(s.paidPrincipal)}</p>
+        </div>
+        {s.paidInterest != null && s.paidInterest > 0 && (
+          <div className="p-2.5 bg-orange-50 dark:bg-orange-950/30 rounded-xl">
+            <p className="text-[10px] text-muted-foreground mb-0.5">Interest Paid</p>
+            <p className="text-sm font-bold text-orange-600 dark:text-orange-400">{inr(s.paidInterest)}</p>
+          </div>
+        )}
+        {s.totalPaid != null && (
+          <div className="p-2.5 bg-blue-50 dark:bg-blue-950/30 rounded-xl">
+            <p className="text-[10px] text-muted-foreground mb-0.5">Total Paid</p>
+            <p className="text-sm font-bold text-blue-700 dark:text-blue-400">{inr(s.totalPaid)}</p>
+          </div>
+        )}
+        <div className="p-2.5 bg-muted/50 rounded-xl">
+          <p className="text-[10px] text-muted-foreground mb-0.5">Outstanding</p>
+          <p className="text-sm font-bold">{inr(s.outstanding)}</p>
+        </div>
+      </div>
+
+      {/* Summary line */}
+      {s.monthsPaid != null && (
+        <p className="text-xs text-muted-foreground">
+          {s.monthsPaid} EMIs paid
+          {loan.endDate && ` · ${Math.max(0, differenceInMonths(parseISO(loan.endDate), new Date()))} months left`}
+          {!s.calculated && ' · set Interest Rate + Start Date for detailed breakdown'}
+        </p>
+      )}
+
+      {/* Recent EMI breakdown table */}
+      {s.recentRows.length > 0 && (
+        <div>
+          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">Recent EMIs (Principal / Interest split)</p>
+          <div className="rounded-xl border border-border overflow-hidden text-xs">
+            <div className="grid grid-cols-4 font-semibold text-[10px] text-muted-foreground bg-muted/50 px-3 py-1.5">
+              <span>Month</span>
+              <span className="text-right">Principal</span>
+              <span className="text-right">Interest</span>
+              <span className="text-right">Balance</span>
+            </div>
+            {s.recentRows.map(r => (
+              <div key={r.month} className="grid grid-cols-4 px-3 py-2 border-t border-border/50">
+                <span className="text-muted-foreground">{r.month}</span>
+                <span className="text-right text-green-600 dark:text-green-400">{inr(r.principal)}</span>
+                <span className="text-right text-orange-500">{inr(r.interest)}</span>
+                <span className="text-right font-medium">{inr(r.balance)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
