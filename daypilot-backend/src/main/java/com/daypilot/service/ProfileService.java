@@ -23,7 +23,6 @@ public class ProfileService {
     private final HabitRepository habitRepository;
     private final HabitCompletionRepository habitCompletionRepository;
     private final NoteRepository noteRepository;
-    private final ReminderRepository reminderRepository;
     private final CalendarEventRepository calendarEventRepository;
     private final EmailAccountRepository emailAccountRepository;
     private final EmailItemRepository emailItemRepository;
@@ -79,7 +78,6 @@ public class ProfileService {
         emailItemRepository.deleteByUserId(userId);
         emailAccountRepository.deleteByUserId(userId);
         calendarEventRepository.deleteByUserId(userId);
-        reminderRepository.deleteByUserId(userId);
         noteRepository.deleteByUserId(userId);
         habitCompletionRepository.deleteByUserId(userId);
         habitRepository.deleteByUserId(userId);

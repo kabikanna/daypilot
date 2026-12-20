@@ -2,7 +2,6 @@ export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
 export type TaskStatus = 'PENDING' | 'COMPLETED' | 'ARCHIVED'
 export type FrequencyType = 'DAILY' | 'WEEKDAYS' | 'WEEKENDS' | 'CUSTOM' | 'WEEKLY'
 export type EventType = 'EVENT' | 'EXAM' | 'DEADLINE' | 'REMINDER'
-export type ReminderStatus = 'PENDING' | 'SENT' | 'SNOOZED' | 'DISMISSED'
 export type EmailProvider = 'GMAIL' | 'OUTLOOK' | 'YAHOO' | 'IMAP'
 export type EmailCategory = 'INBOX' | 'NEWSLETTER' | 'NOTIFICATION' | 'ACTION_REQUIRED' | 'MEETING' | 'INVOICE' | 'OTHER'
 
@@ -57,19 +56,6 @@ export interface CalendarEvent {
   eventType: EventType
   color?: string
   location?: string
-  createdAt: string
-}
-
-export interface Reminder {
-  id: string
-  title: string
-  description?: string
-  remindAt: string
-  status: ReminderStatus
-  isRecurring: boolean
-  recurrenceRule?: string
-  taskId?: string
-  snoozedUntil?: string
   createdAt: string
 }
 

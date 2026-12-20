@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   LayoutDashboard, CheckSquare, Repeat2, CalendarDays,
-  Bell, BarChart3, Mail, Settings, Zap, StickyNote, Sun, Moon, FolderOpen, BookOpen, Bike
+  BarChart3, Mail, Settings, Zap, StickyNote, Sun, Moon, FolderOpen, BookOpen, Bike
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
@@ -15,7 +15,6 @@ const navItems = [
   { to: '/habits',     icon: Repeat2,         label: 'Habits' },
   { to: '/notes',      icon: StickyNote,      label: 'Notes' },
   { to: '/calendar',   icon: CalendarDays,    label: 'Calendar' },
-  { to: '/reminders',  icon: Bell,            label: 'Reminders' },
   { to: '/analytics',  icon: BarChart3,       label: 'Analytics' },
   { to: '/email',      icon: Mail,            label: 'Email' },
   { to: '/documents',  icon: FolderOpen,      label: 'Documents' },

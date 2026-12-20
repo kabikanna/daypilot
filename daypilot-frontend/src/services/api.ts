@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import type {
-  Task, Habit, HabitStats, CalendarEvent, Reminder,
+  Task, Habit, HabitStats, CalendarEvent,
   UserProfile, DashboardData, AnalyticsData, EmailAccount, EmailItem, Note
 } from '@/types'
 
@@ -68,16 +68,6 @@ export const calendarApi = {
   createEvent: (data: Partial<CalendarEvent>) => request<CalendarEvent>('/calendar/events', { method: 'POST', body: JSON.stringify(data) }),
   updateEvent: (id: string, data: Partial<CalendarEvent>) => request<CalendarEvent>(`/calendar/events/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteEvent: (id: string) => request<void>(`/calendar/events/${id}`, { method: 'DELETE' }),
-}
-
-// Reminders
-export const remindersApi = {
-  getAll: () => request<Reminder[]>('/reminders'),
-  create: (data: Partial<Reminder>) => request<Reminder>('/reminders', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: string, data: { title?: string; remindAt?: string }) => request<Reminder>(`/reminders/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  snooze: (id: string, minutes: number) => request<Reminder>(`/reminders/${id}/snooze`, { method: 'PATCH', body: JSON.stringify({ minutes }) }),
-  dismiss: (id: string) => request<Reminder>(`/reminders/${id}/dismiss`, { method: 'PATCH' }),
-  delete: (id: string) => request<void>(`/reminders/${id}`, { method: 'DELETE' }),
 }
 
 // Analytics

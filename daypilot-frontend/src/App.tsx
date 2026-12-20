@@ -11,7 +11,6 @@ import Dashboard from '@/pages/Dashboard'
 import Tasks from '@/pages/Tasks'
 import Habits from '@/pages/Habits'
 import Calendar from '@/pages/Calendar'
-import Reminders from '@/pages/Reminders'
 import Analytics from '@/pages/Analytics'
 import Settings from '@/pages/Settings'
 import EmailAccounts from '@/pages/EmailAccounts'
@@ -55,7 +54,6 @@ export default function App() {
             <Route path="tasks" element={<Tasks />} />
             <Route path="habits" element={<Habits />} />
             <Route path="calendar" element={<Calendar />} />
-            <Route path="reminders" element={<Reminders />} />
             <Route path="analytics" element={<Analytics />} />
             <Route path="email" element={<EmailAccounts />} />
             <Route path="notes" element={<Notes />} />
