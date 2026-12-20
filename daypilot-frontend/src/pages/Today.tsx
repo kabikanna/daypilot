@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
-import { CheckCircle2, Circle, Flame, Sun, Loader2 } from 'lucide-react'
+import { CheckCircle2, Flame, Sun, Loader2, Plus, CalendarDays, X } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
-import { tasksApi, habitsApi } from '@/services/api'
+import { Input } from '@/components/ui/input'
+import { tasksApi, habitsApi, calendarApi } from '@/services/api'
 import { toast } from '@/hooks/use-toast'
-import { priorityColor } from '@/lib/utils'
+import { priorityColor, formatDateTime } from '@/lib/utils'
+import { format } from 'date-fns'
 import type { Task, Habit } from '@/types'
 
 function TaskRow({ task, completing, onComplete }: {
@@ -98,11 +101,38 @@ function HabitRow({ habit, toggling, onToggle }: {
   )
 }
 
+function getGreeting() {
+  const h = new Date().getHours()
+  if (h < 12) return { text: 'Good morning', emoji: '☀️' }
+  if (h < 17) return { text: 'Good afternoon', emoji: '🌤️' }
+  return { text: 'Good evening', emoji: '🌙' }
+}
+
 export default function Today() {
   const qc = useQueryClient()
+  const [showQuickAdd, setShowQuickAdd] = useState(false)
+  const [quickTitle, setQuickTitle] = useState('')
+
+  const todayStr = format(new Date(), 'yyyy-MM-dd')
 
   const { data: tasks = [] } = useQuery({ queryKey: ['tasks', 'today'], queryFn: tasksApi.getToday })
   const { data: habits = [] } = useQuery({ queryKey: ['habits'], queryFn: habitsApi.getAll })
+  const { data: calData } = useQuery({
+    queryKey: ['calendar-today', todayStr],
+    queryFn: () => calendarApi.get(todayStr, todayStr),
+  })
+
+  const todayEvents = calData?.events ?? []
+
+  const quickAdd = useMutation({
+    mutationFn: (title: string) => tasksApi.create({ title, priority: 'MEDIUM', scheduledDate: todayStr }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['tasks'] })
+      setQuickTitle(''); setShowQuickAdd(false)
+      toast({ title: '✅ Task added' })
+    },
+    onError: (err: Error) => toast({ title: 'Failed', description: err.message, variant: 'destructive' }),
+  })
 
   const completeTask = useMutation({
     mutationFn: tasksApi.complete,
@@ -137,21 +167,46 @@ export default function Today() {
   const doneItems = completedTasks.length + completedHabits.length
   const percent = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0
 
-  const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric',
-  })
-
+  const dateLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  const greeting = getGreeting()
   const allDone = totalItems > 0 && doneItems === totalItems
 
   return (
     <div className="pb-28 lg:pb-6 max-w-2xl mx-auto">
       {/* Header */}
       <div className="px-5 pt-6 pb-5 bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-transparent">
-        <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs font-medium mb-1">
-          <Sun className="w-3.5 h-3.5" />
-          <span>{today}</span>
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs font-medium mb-1">
+              <Sun className="w-3.5 h-3.5" />
+              <span>{dateLabel}</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight">{greeting.emoji} {greeting.text}</h1>
+          </div>
+          <button onClick={() => setShowQuickAdd(v => !v)}
+            className="w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md active:scale-95 transition-transform">
+            {showQuickAdd ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+          </button>
         </div>
-        <h1 className="text-2xl font-bold tracking-tight">Today</h1>
+
+        {showQuickAdd && (
+          <div className="mt-4 flex gap-2">
+            <Input
+              autoFocus
+              placeholder="Add a task for today…"
+              value={quickTitle}
+              onChange={e => setQuickTitle(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && quickTitle.trim() && quickAdd.mutate(quickTitle)}
+              className="rounded-xl"
+            />
+            <button
+              onClick={() => quickTitle.trim() && quickAdd.mutate(quickTitle)}
+              disabled={!quickTitle.trim() || quickAdd.isPending}
+              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-40 shrink-0">
+              Add
+            </button>
+          </div>
+        )}
 
         {totalItems > 0 && (
           <div className="mt-4">
@@ -235,11 +290,36 @@ export default function Today() {
           </section>
         )}
 
-        {totalItems === 0 && (
+        {/* Today's Events */}
+        {todayEvents.length > 0 && (
+          <section>
+            <div className="flex items-center gap-2 mb-2 px-1">
+              <CalendarDays className="w-4 h-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold">Today's Events</h2>
+              <span className="text-xs text-muted-foreground ml-auto">{todayEvents.length}</span>
+            </div>
+            <Card className="overflow-hidden border-border/50">
+              <CardContent className="p-0">
+                {todayEvents.map((ev: any, i: number) => (
+                  <div key={ev.id} className={`flex items-center gap-3 px-4 py-3 ${i < todayEvents.length - 1 ? 'border-b border-border/40' : ''}`}>
+                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: ev.color || 'hsl(var(--primary))' }} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{ev.title}</p>
+                      <p className="text-xs text-muted-foreground">{formatDateTime(ev.startTime)}</p>
+                    </div>
+                    {ev.location && <p className="text-xs text-muted-foreground truncate max-w-[80px]">📍 {ev.location}</p>}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </section>
+        )}
+
+        {totalItems === 0 && todayEvents.length === 0 && (
           <div className="text-center py-16 text-muted-foreground">
             <div className="text-5xl mb-4">🌅</div>
             <p className="font-medium">Nothing scheduled yet</p>
-            <p className="text-sm mt-1">Add tasks or habits to get started!</p>
+            <p className="text-sm mt-1">Tap + to add a task for today!</p>
           </div>
         )}
 

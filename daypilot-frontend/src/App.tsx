@@ -20,6 +20,8 @@ import Today from '@/pages/Today'
 import Documents from '@/pages/Documents'
 import Vehicles from '@/pages/Vehicles'
 import Journal from '@/pages/Journal'
+import Focus from '@/pages/Focus'
+import Shopping from '@/pages/Shopping'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -62,6 +64,8 @@ export default function App() {
             <Route path="settings" element={<Settings />} />
             <Route path="vehicles" element={<Vehicles />} />
             <Route path="journal" element={<Journal />} />
+            <Route path="focus" element={<Focus />} />
+            <Route path="shopping" element={<Shopping />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

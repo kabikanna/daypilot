@@ -146,8 +146,8 @@ export default function Documents() {
           </button>
         ) : (
           <button onClick={() => setShowNewFolder(true)}
-            className="w-9 h-9 rounded-full bg-primary flex items-center justify-center shadow-lg">
-            <Plus className="w-5 h-5 text-primary-foreground" />
+            className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-medium">
+            <Plus className="w-4 h-4" /> New Folder
           </button>
         )}
       </div>
@@ -158,9 +158,8 @@ export default function Documents() {
 
         {/* New folder sheet */}
         {showNewFolder && (
-          <div className="fixed inset-0 z-20 bg-black/50 flex items-end" onClick={() => setShowNewFolder(false)}>
-            <div className="w-full bg-background rounded-t-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
-              <div className="w-10 h-1 bg-muted rounded-full mx-auto" />
+          <div className="fixed inset-0 z-20 bg-black/50 flex items-center justify-center p-5" onClick={() => setShowNewFolder(false)}>
+            <div className="w-full max-w-sm bg-background rounded-2xl p-5 space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
               <h2 className="text-base font-semibold">New Folder</h2>
 
               <Input placeholder="Folder name (e.g. Bike Documents)" value={folderName}
