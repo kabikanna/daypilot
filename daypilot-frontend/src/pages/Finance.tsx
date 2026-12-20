@@ -177,6 +177,11 @@ export default function Finance() {
                     <p className="text-sm font-medium truncate">{t.category}</p>
                     <p className="text-xs text-muted-foreground">
                       {format(parseISO(t.transactionDate), 'dd MMM')} · {t.paymentMethod}
+                      {t.creditCardId
+                        ? ` · ${creditCards.find(c => c.id === t.creditCardId)?.cardName ?? 'Card'}`
+                        : t.bankAccountId
+                        ? ` · ${bankAccounts.find(a => a.id === t.bankAccountId)?.accountName ?? 'Bank'}`
+                        : ''}
                       {t.description ? ` · ${t.description}` : ''}
                     </p>
                   </div>
@@ -461,11 +466,13 @@ export default function Finance() {
 
       {/* Modals */}
       {showAddTxn && (
-        <TxnModal ym={ym} onClose={() => setShowAddTxn(false)}
+        <TxnModal ym={ym} bankAccounts={bankAccounts} creditCards={creditCards}
+          onClose={() => setShowAddTxn(false)}
           onSaved={() => { setShowAddTxn(false); refetchMonth() }} />
       )}
       {editTxn && (
-        <TxnModal txn={editTxn} ym={ym} onClose={() => setEditTxn(null)}
+        <TxnModal txn={editTxn} ym={ym} bankAccounts={bankAccounts} creditCards={creditCards}
+          onClose={() => setEditTxn(null)}
           onSaved={() => { setEditTxn(null); refetchMonth() }} />
       )}
       {showAddBank && (
@@ -628,8 +635,11 @@ const inp = 'w-full text-base md:text-sm bg-muted/50 border border-border rounde
 
 // ── Transaction Modal ─────────────────────────────────────────────
 
-function TxnModal({ txn, ym: _ym, onClose, onSaved }: {
+const CUSTOM_CATS_KEY = 'finance_custom_cats'
+
+function TxnModal({ txn, ym: _ym, onClose, onSaved, bankAccounts, creditCards }: {
   txn?: FinanceTransaction; ym: string; onClose: () => void; onSaved: () => void
+  bankAccounts: BankAccount[]; creditCards: CreditCard[]
 }) {
   const [type, setType] = useState<'INCOME' | 'EXPENSE'>(txn?.type ?? 'EXPENSE')
   const [category, setCategory] = useState(txn?.category ?? '')
@@ -637,13 +647,47 @@ function TxnModal({ txn, ym: _ym, onClose, onSaved }: {
   const [date, setDate] = useState(txn?.transactionDate ?? format(new Date(), 'yyyy-MM-dd'))
   const [desc, setDesc] = useState(txn?.description ?? '')
   const [method, setMethod] = useState<typeof PAYMENT_METHODS[number]>(txn?.paymentMethod ?? 'UPI')
+  const [newCat, setNewCat] = useState('')
+  const [showCatInput, setShowCatInput] = useState(false)
 
-  const categories = type === 'INCOME' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+  const initAccount = txn?.creditCardId ? `card:${txn.creditCardId}`
+    : txn?.bankAccountId ? `bank:${txn.bankAccountId}` : ''
+  const [accountVal, setAccountVal] = useState(initAccount)
+
+  const [customCats, setCustomCats] = useState<{ EXPENSE: string[]; INCOME: string[] }>(() => {
+    try { return JSON.parse(localStorage.getItem(CUSTOM_CATS_KEY) || '{}') } catch { return {} }
+  })
+
+  const baseCats = type === 'INCOME' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+  const extraCats: string[] = customCats[type] || []
+
+  const persistCats = (updated: { EXPENSE: string[]; INCOME: string[] }) => {
+    setCustomCats(updated)
+    localStorage.setItem(CUSTOM_CATS_KEY, JSON.stringify(updated))
+  }
+
+  const addCustomCat = () => {
+    const cat = newCat.trim()
+    if (!cat || [...extraCats, ...baseCats].includes(cat)) { setNewCat(''); setShowCatInput(false); return }
+    persistCats({ ...customCats, [type]: [...extraCats, cat] })
+    setCategory(cat)
+    setNewCat('')
+    setShowCatInput(false)
+  }
+
+  const removeCustomCat = (cat: string) => {
+    persistCats({ ...customCats, [type]: extraCats.filter(c => c !== cat) })
+    if (category === cat) setCategory('')
+  }
 
   const save = async () => {
     if (!category || !amount) return
+    let bankAccountId: string | undefined
+    let creditCardId: string | undefined
+    if (accountVal.startsWith('bank:')) bankAccountId = accountVal.slice(5)
+    else if (accountVal.startsWith('card:')) creditCardId = accountVal.slice(5)
     const data = { type, category, amount: parseFloat(amount), transactionDate: date,
-      description: desc || undefined, paymentMethod: method }
+      description: desc || undefined, paymentMethod: method, bankAccountId, creditCardId }
     if (txn) await financeApi.updateTransaction(txn.id, data)
     else await financeApi.createTransaction(data)
     onSaved()
@@ -654,7 +698,7 @@ function TxnModal({ txn, ym: _ym, onClose, onSaved }: {
       <Field label="Type">
         <div className="grid grid-cols-2 gap-2">
           {(['EXPENSE', 'INCOME'] as const).map(t => (
-            <button key={t} onClick={() => { setType(t); setCategory('') }}
+            <button key={t} onClick={() => { setType(t); setCategory(''); setAccountVal('') }}
               className={cn('py-2 rounded-xl text-sm font-medium transition-colors',
                 type === t ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
               {t === 'EXPENSE' ? '📤 Expense' : '📥 Income'}
@@ -665,14 +709,77 @@ function TxnModal({ txn, ym: _ym, onClose, onSaved }: {
       <Field label="Category">
         <select value={category} onChange={e => setCategory(e.target.value)} className={inp}>
           <option value="">Select category</option>
-          {categories.map(c => <option key={c} value={c}>{c}</option>)}
+          {extraCats.length > 0 && (
+            <optgroup label="My Categories">
+              {extraCats.map(c => <option key={c} value={c}>{c}</option>)}
+            </optgroup>
+          )}
+          <optgroup label="Common">
+            {baseCats.map(c => <option key={c} value={c}>{c}</option>)}
+          </optgroup>
         </select>
+        {showCatInput ? (
+          <div className="flex gap-1 mt-1.5">
+            <input autoFocus value={newCat} onChange={e => setNewCat(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') addCustomCat(); if (e.key === 'Escape') { setShowCatInput(false); setNewCat('') } }}
+              placeholder="New category name" className={cn(inp, 'flex-1')} />
+            <button onClick={addCustomCat} className="px-3 py-2 bg-primary text-primary-foreground rounded-xl text-sm shrink-0">Add</button>
+            <button onClick={() => { setShowCatInput(false); setNewCat('') }} className="px-2 py-2 bg-muted rounded-xl shrink-0">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <button onClick={() => setShowCatInput(true)} className="text-xs text-primary mt-1.5 flex items-center gap-1">
+            <Plus className="w-3 h-3" /> Add custom category
+          </button>
+        )}
+        {extraCats.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-1.5">
+            {extraCats.map(c => (
+              <span key={c} className="flex items-center gap-1 text-xs bg-primary/10 text-primary rounded-lg px-2 py-0.5">
+                {c}
+                <button onClick={() => removeCustomCat(c)} className="hover:text-red-500 ml-0.5">
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </Field>
       <Field label="Amount (₹)">
         <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0" className={inp} />
       </Field>
       <Field label="Date">
         <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inp} />
+      </Field>
+      <Field label={type === 'EXPENSE' ? 'Paid from (optional)' : 'Credited to (optional)'}>
+        <select value={accountVal} onChange={e => setAccountVal(e.target.value)} className={inp}>
+          <option value="">— None —</option>
+          {type === 'EXPENSE' ? (
+            <>
+              {bankAccounts.length > 0 && (
+                <optgroup label="Bank Accounts">
+                  {bankAccounts.map(a => (
+                    <option key={a.id} value={`bank:${a.id}`}>{a.accountName} ({a.bankName})</option>
+                  ))}
+                </optgroup>
+              )}
+              {creditCards.length > 0 && (
+                <optgroup label="Credit Cards">
+                  {creditCards.map(c => (
+                    <option key={c.id} value={`card:${c.id}`}>
+                      {c.cardName}{c.lastFourDigits ? ` ····${c.lastFourDigits}` : ''} ({c.bankName})
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </>
+          ) : (
+            bankAccounts.map(a => (
+              <option key={a.id} value={`bank:${a.id}`}>{a.accountName} ({a.bankName})</option>
+            ))
+          )}
+        </select>
       </Field>
       <Field label="Payment Method">
         <select value={method} onChange={e => setMethod(e.target.value as typeof PAYMENT_METHODS[number])} className={inp}>
