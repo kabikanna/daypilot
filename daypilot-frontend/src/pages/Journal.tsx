@@ -23,8 +23,6 @@ export default function Journal() {
   const [content, setContent] = useState('')
   const [saved, setSaved] = useState(false)
   const [editingEntry, setEditingEntry] = useState<any | null>(null)
-  const [editMood, setEditMood] = useState<number>(3)
-  const [editContent, setEditContent] = useState('')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
   const todayStr = today.toISOString().split('T')[0]
@@ -53,16 +51,6 @@ export default function Journal() {
     },
   })
 
-  const updateEntry = useMutation({
-    mutationFn: (data: { mood: number; content: string; date: string }) => journalApi.upsert(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['journal-month', viewDate.year, viewDate.month] })
-      qc.invalidateQueries({ queryKey: ['journal-today'] })
-      toast({ title: '📔 Entry updated' })
-      setEditingEntry(null)
-    },
-  })
-
   const deleteEntry = useMutation({
     mutationFn: journalApi.delete,
     onSuccess: () => {
@@ -71,13 +59,8 @@ export default function Journal() {
       qc.invalidateQueries({ queryKey: ['journal-today'] })
       toast({ title: 'Entry deleted' })
     },
+    onError: (e: any) => toast({ title: 'Delete failed', description: e.message, variant: 'destructive' }),
   })
-
-  const startEdit = (e: any) => {
-    setEditingEntry(e)
-    setEditMood(e.mood)
-    setEditContent(e.content || '')
-  }
 
   const daysInMonth = new Date(viewDate.year, viewDate.month, 0).getDate()
   const firstDay = new Date(viewDate.year, viewDate.month - 1, 1).getDay()
@@ -209,34 +192,15 @@ export default function Journal() {
                 return (
                   <div key={e.id}>
                     {editingEntry?.id === e.id ? (
-                      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-                        <div className="flex justify-between gap-2">
-                          {MOODS.map(mood => (
-                            <button key={mood.value} onClick={() => setEditMood(mood.value)}
-                              className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-xl border-2 transition-all ${editMood === mood.value ? `${mood.color} border-current scale-105` : 'border-border bg-background'}`}>
-                              <span className="text-lg">{mood.emoji}</span>
-                              <span className="text-[10px] font-medium">{mood.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                        <textarea
-                          value={editContent}
-                          onChange={ev => setEditContent(ev.target.value)}
-                          rows={3}
-                          className="w-full bg-transparent outline-none text-sm resize-none border border-border rounded-lg p-2 placeholder:text-muted-foreground/50"
-                        />
-                        <div className="flex gap-2">
-                          <button onClick={() => updateEntry.mutate({ mood: editMood, content: editContent, date: e.entryDate })}
-                            disabled={updateEntry.isPending}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium">
-                            <Save className="w-3.5 h-3.5" /> {updateEntry.isPending ? 'Saving…' : 'Save'}
-                          </button>
-                          <button onClick={() => setEditingEntry(null)}
-                            className="px-3 py-1.5 rounded-lg bg-muted text-muted-foreground text-xs font-medium">
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
+                      <EditEntryForm
+                        entry={e}
+                        onDone={() => {
+                          setEditingEntry(null)
+                          qc.invalidateQueries({ queryKey: ['journal-month', viewDate.year, viewDate.month] })
+                          qc.invalidateQueries({ queryKey: ['journal-today'] })
+                        }}
+                        onCancel={() => setEditingEntry(null)}
+                      />
                     ) : (
                       <div className="bg-card border border-border/50 rounded-xl px-4 py-3 flex items-start gap-3">
                         <span className="text-xl mt-0.5">{m.emoji}</span>
@@ -263,7 +227,7 @@ export default function Journal() {
                             </>
                           ) : (
                             <>
-                              <button onClick={() => startEdit(e)}
+                              <button onClick={() => setEditingEntry(e)}
                                 className="w-7 h-7 rounded-lg bg-muted text-muted-foreground flex items-center justify-center">
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -284,6 +248,51 @@ export default function Journal() {
         )}
 
         <div className="h-2" />
+      </div>
+    </div>
+  )
+}
+
+function EditEntryForm({ entry, onDone, onCancel }: { entry: any; onDone: () => void; onCancel: () => void }) {
+  const [mood, setMood] = useState<number>(entry.mood)
+  const [content, setContent] = useState<string>(entry.content || '')
+
+  const update = useMutation({
+    mutationFn: (data: { mood: number; content: string; date: string }) => journalApi.upsert(data),
+    onSuccess: () => { toast({ title: '📔 Entry updated' }); onDone() },
+    onError: (e: any) => toast({ title: 'Update failed', description: e.message, variant: 'destructive' }),
+  })
+
+  return (
+    <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+      <div className="flex justify-between gap-2">
+        {MOODS.map(m => (
+          <button key={m.value} onClick={() => setMood(m.value)}
+            className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-xl border-2 transition-all ${mood === m.value ? `${m.color} border-current scale-105` : 'border-border bg-background'}`}>
+            <span className="text-lg">{m.emoji}</span>
+            <span className="text-[10px] font-medium">{m.label}</span>
+          </button>
+        ))}
+      </div>
+      <textarea
+        autoFocus
+        value={content}
+        onChange={ev => setContent(ev.target.value)}
+        rows={3}
+        className="w-full bg-transparent outline-none text-sm resize-none border border-border rounded-lg p-2 placeholder:text-muted-foreground/50 leading-relaxed"
+        placeholder="What was on your mind?"
+      />
+      <div className="flex gap-2">
+        <button
+          onClick={() => update.mutate({ mood, content, date: entry.entryDate })}
+          disabled={update.isPending}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium">
+          <Save className="w-3.5 h-3.5" /> {update.isPending ? 'Saving…' : 'Save'}
+        </button>
+        <button onClick={onCancel}
+          className="px-3 py-1.5 rounded-lg bg-muted text-muted-foreground text-xs font-medium">
+          Cancel
+        </button>
       </div>
     </div>
   )
