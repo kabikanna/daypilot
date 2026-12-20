@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { financeApi } from '@/services/api'
-import type { BankAccount, CreditCard, Loan, SalaryProfile, FinanceTransaction, FinanceOverview } from '@/types'
+import { financeApi, debtApi } from '@/services/api'
+import type { BankAccount, CreditCard, Loan, SalaryProfile, FinanceTransaction, FinanceOverview, DebtSlice } from '@/types'
 import { format, addMonths, subMonths, parseISO, differenceInMonths, isBefore } from 'date-fns'
 import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, Pencil, Trash2, X, Check,
@@ -48,6 +48,12 @@ export default function Finance() {
   const [deleteLoanId, setDeleteLoanId] = useState<string | null>(null)
   const [expandedLoanId, setExpandedLoanId] = useState<string | null>(null)
   const [showSalaryForm, setShowSalaryForm] = useState(false)
+  const [showAddDebt, setShowAddDebt] = useState(false)
+  const [editDebt, setEditDebt] = useState<DebtSlice | null>(null)
+  const [expandedDebtId, setExpandedDebtId] = useState<string | null>(null)
+  const [addPaymentDebtId, setAddPaymentDebtId] = useState<string | null>(null)
+  const [deleteDebtId, setDeleteDebtId] = useState<string | null>(null)
+  const [debtFilter, setDebtFilter] = useState<'ALL' | 'BORROWED' | 'LENT'>('ALL')
 
   const qc = useQueryClient()
 
@@ -74,6 +80,10 @@ export default function Finance() {
   const { data: salary } = useQuery<SalaryProfile>({
     queryKey: ['finance-salary'],
     queryFn: financeApi.getSalary,
+  })
+  const { data: debtSlices = [] } = useQuery<DebtSlice[]>({
+    queryKey: ['debt-slices'],
+    queryFn: debtApi.getAll,
   })
 
   const refetchMonth = () => {
@@ -472,6 +482,145 @@ export default function Finance() {
             </div>
           )}
         </section>
+
+        {/* ── Debt Slice Tracker ── */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <IndianRupee className="w-4 h-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Loan Slices</h2>
+            </div>
+            <button onClick={() => setShowAddDebt(true)} className="flex items-center gap-1 text-sm font-medium text-primary">
+              <Plus className="w-4 h-4" /> Add
+            </button>
+          </div>
+
+          {/* Filter pills */}
+          <div className="flex gap-1.5 mb-3">
+            {(['ALL', 'BORROWED', 'LENT'] as const).map(f => (
+              <button key={f} onClick={() => setDebtFilter(f)}
+                className={cn('px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                  debtFilter === f ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
+                {f === 'ALL' ? 'All' : f === 'BORROWED' ? '📥 Borrowed' : '📤 Lent'}
+              </button>
+            ))}
+          </div>
+
+          {debtSlices.filter(d => debtFilter === 'ALL' || d.type === debtFilter).length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No loan slices added</p>
+          ) : (
+            <div className="space-y-2">
+              {debtSlices
+                .filter(d => debtFilter === 'ALL' || d.type === debtFilter)
+                .map(d => {
+                  const pct = d.totalAmount > 0 ? Math.min((d.repaidAmount / d.totalAmount) * 100, 100) : 0
+                  const isExp = expandedDebtId === d.id
+                  return (
+                    <div key={d.id} className={cn('p-3 bg-card border rounded-xl', d.isSettled ? 'border-green-300 dark:border-green-700' : 'border-border')}>
+                      {/* Header row */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={cn('text-[10px] font-semibold rounded px-1.5 py-0.5',
+                              d.type === 'BORROWED' ? 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300'
+                                : 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300')}>
+                              {d.type === 'BORROWED' ? '📥 BORROWED' : '📤 LENT'}
+                            </span>
+                            {d.isSettled && <span className="text-[10px] font-semibold bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 rounded px-1.5 py-0.5">✓ SETTLED</span>}
+                            <p className="text-sm font-semibold truncate">{d.label}</p>
+                          </div>
+                          {d.personName && <p className="text-xs text-muted-foreground mt-0.5">{d.personName}</p>}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button onClick={() => setEditDebt(d)} className="p-1 hover:bg-muted rounded-lg">
+                            <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                          </button>
+                          {deleteDebtId === d.id ? (
+                            <>
+                              <button onClick={() => { debtApi.delete(d.id).then(() => qc.invalidateQueries({ queryKey: ['debt-slices'] })); setDeleteDebtId(null) }}
+                                className="p-1 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-lg">
+                                <Check className="w-3.5 h-3.5 text-red-500" />
+                              </button>
+                              <button onClick={() => setDeleteDebtId(null)} className="p-1 hover:bg-muted rounded-lg">
+                                <X className="w-3.5 h-3.5 text-muted-foreground" />
+                              </button>
+                            </>
+                          ) : (
+                            <button onClick={() => setDeleteDebtId(d.id)} className="p-1 hover:bg-muted rounded-lg">
+                              <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Amounts */}
+                      <div className="mt-2.5">
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-muted-foreground">
+                            {d.type === 'BORROWED' ? 'Repaid' : 'Received back'}: <span className="font-medium text-foreground">{inr(d.repaidAmount)}</span>
+                          </span>
+                          <span className="font-semibold">{inr(d.totalAmount)}</span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div className={cn('h-full rounded-full transition-all',
+                            pct >= 100 ? 'bg-green-500' : pct > 60 ? 'bg-blue-500' : 'bg-primary')}
+                            style={{ width: `${pct}%` }} />
+                        </div>
+                        <div className="flex justify-between mt-1">
+                          <span className="text-xs text-muted-foreground">{pct.toFixed(0)}% done</span>
+                          <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
+                            Outstanding: {inr(d.outstandingAmount)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Action buttons */}
+                      {!d.isSettled && (
+                        <div className="flex gap-2 mt-2.5">
+                          <button onClick={() => setAddPaymentDebtId(d.id)}
+                            className="flex-1 flex items-center justify-center gap-1 text-xs font-medium text-primary border border-primary/20 rounded-lg py-1.5 hover:bg-primary/5">
+                            <Plus className="w-3 h-3" /> {d.type === 'BORROWED' ? 'Log Repayment' : 'Log Receipt'}
+                          </button>
+                          {d.outstandingAmount <= 0 && (
+                            <button onClick={() => debtApi.settle(d.id).then(() => qc.invalidateQueries({ queryKey: ['debt-slices'] }))}
+                              className="text-xs font-medium text-green-700 dark:text-green-400 border border-green-300 dark:border-green-700 rounded-lg px-3 py-1.5 hover:bg-green-50 dark:hover:bg-green-950/30">
+                              Mark Settled
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Payment history toggle */}
+                      {d.payments.length > 0 && (
+                        <button onClick={() => setExpandedDebtId(isExp ? null : d.id)}
+                          className="mt-2 w-full flex items-center justify-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                          <ChevronDown className={cn('w-3.5 h-3.5 transition-transform', isExp && 'rotate-180')} />
+                          {d.payments.length} payment{d.payments.length > 1 ? 's' : ''}
+                        </button>
+                      )}
+
+                      {/* Payment history */}
+                      {isExp && (
+                        <div className="mt-2 space-y-1 pt-2 border-t border-border">
+                          {d.payments.map(p => (
+                            <div key={p.id} className="flex items-center justify-between text-xs py-1">
+                              <span className="text-muted-foreground w-16 shrink-0">{p.paymentDate}</span>
+                              <span className="font-semibold text-green-600 dark:text-green-400">{inr(p.amount)}</span>
+                              <span className="text-muted-foreground flex-1 truncate mx-2">{p.notes || '—'}</span>
+                              <button onClick={() => debtApi.deletePayment(d.id, p.id).then(() => qc.invalidateQueries({ queryKey: ['debt-slices'] }))}
+                                className="p-1 hover:bg-muted rounded">
+                                <Trash2 className="w-3 h-3 text-muted-foreground" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Modals */}
@@ -512,6 +661,16 @@ export default function Finance() {
       {showSalaryForm && (
         <SalaryModal salary={salary} onClose={() => setShowSalaryForm(false)}
           onSaved={() => { setShowSalaryForm(false); qc.invalidateQueries({ queryKey: ['finance-salary'] }); refetchMonth() }} />
+      )}
+      {(showAddDebt || editDebt) && (
+        <DebtModal slice={editDebt ?? undefined}
+          onClose={() => { setShowAddDebt(false); setEditDebt(null) }}
+          onSaved={() => { setShowAddDebt(false); setEditDebt(null); qc.invalidateQueries({ queryKey: ['debt-slices'] }) }} />
+      )}
+      {addPaymentDebtId && (
+        <PaymentModal sliceId={addPaymentDebtId}
+          onClose={() => setAddPaymentDebtId(null)}
+          onSaved={() => { setAddPaymentDebtId(null); qc.invalidateQueries({ queryKey: ['debt-slices'] }) }} />
       )}
     </div>
   )
@@ -1242,6 +1401,99 @@ function SalaryModal({ salary, onClose, onSaved }: {
       </div>
       <Field label="Salary Credit Day (1–31)">
         <input type="number" min={1} max={31} value={creditDay} onChange={e => setCreditDay(e.target.value)} className={inp} />
+      </Field>
+    </ModalShell>
+  )
+}
+
+// ── Debt Slice Modal ──────────────────────────────────────────────
+
+function DebtModal({ slice, onClose, onSaved }: {
+  slice?: DebtSlice; onClose: () => void; onSaved: () => void
+}) {
+  const [label, setLabel] = useState(slice?.label ?? '')
+  const [personName, setPersonName] = useState(slice?.personName ?? '')
+  const [type, setType] = useState<'BORROWED' | 'LENT'>(slice?.type ?? 'BORROWED')
+  const [amount, setAmount] = useState(slice?.totalAmount ? String(slice.totalAmount) : '')
+  const [date, setDate] = useState(slice?.createdDate ?? format(new Date(), 'yyyy-MM-dd'))
+  const [notes, setNotes] = useState(slice?.notes ?? '')
+
+  const save = async () => {
+    if (!label || !amount) return
+    const data = { label, personName: personName || undefined, type,
+      totalAmount: parseFloat(amount), createdDate: date, notes: notes || undefined }
+    if (slice) await debtApi.update(slice.id, data)
+    else await debtApi.create(data)
+    onSaved()
+  }
+
+  return (
+    <ModalShell title={slice ? 'Edit Loan Slice' : 'Add Loan Slice'} onClose={onClose} onSubmit={save}>
+      <Field label="Type">
+        <div className="grid grid-cols-2 gap-2">
+          {(['BORROWED', 'LENT'] as const).map(t => (
+            <button key={t} type="button" onClick={() => setType(t)}
+              className={cn('py-2 rounded-xl text-sm font-medium transition-colors',
+                type === t ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
+              {t === 'BORROWED' ? '📥 I Borrowed' : '📤 I Lent'}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Label">
+        <input value={label} onChange={e => setLabel(e.target.value)}
+          placeholder={type === 'BORROWED' ? 'e.g. Personal loan from Ravi' : 'e.g. Money given to Karthik'}
+          className={inp} />
+      </Field>
+      <Field label="Person Name (optional)">
+        <input value={personName} onChange={e => setPersonName(e.target.value)}
+          placeholder="Ravi, Karthik…" className={inp} />
+      </Field>
+      <Field label="Total Amount (₹)">
+        <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="10000" className={inp} />
+      </Field>
+      <Field label="Date">
+        <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inp} />
+      </Field>
+      <Field label="Notes (optional)">
+        <input value={notes} onChange={e => setNotes(e.target.value)}
+          placeholder="e.g. Emergency, will repay by Jan" className={inp} />
+      </Field>
+    </ModalShell>
+  )
+}
+
+// ── Payment Modal ─────────────────────────────────────────────────
+
+function PaymentModal({ sliceId, onClose, onSaved }: {
+  sliceId: string; onClose: () => void; onSaved: () => void
+}) {
+  const [amount, setAmount] = useState('')
+  const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'))
+  const [notes, setNotes] = useState('')
+
+  const save = async () => {
+    if (!amount) return
+    await debtApi.addPayment(sliceId, {
+      amount: parseFloat(amount),
+      paymentDate: date,
+      notes: notes || undefined,
+    })
+    onSaved()
+  }
+
+  return (
+    <ModalShell title="Log Payment" onClose={onClose} onSubmit={save}>
+      <Field label="Amount Paid (₹)">
+        <input type="number" autoFocus value={amount} onChange={e => setAmount(e.target.value)}
+          placeholder="500" className={inp} />
+      </Field>
+      <Field label="Date">
+        <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inp} />
+      </Field>
+      <Field label="Notes (optional)">
+        <input value={notes} onChange={e => setNotes(e.target.value)}
+          placeholder="e.g. Cash payment, partial" className={inp} />
       </Field>
     </ModalShell>
   )

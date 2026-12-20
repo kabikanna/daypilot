@@ -13,7 +13,9 @@ import com.daypilot.repository.CreditCardRepository;
 import com.daypilot.repository.LoanRepository;
 import com.daypilot.repository.SalaryProfileRepository;
 import com.daypilot.repository.FinanceTransactionRepository;
+import com.daypilot.repository.DebtSliceRepository;
 import com.daypilot.util.SecurityUtils;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +46,7 @@ public class ProfileService {
     private final CreditCardRepository creditCardRepository;
     private final LoanRepository loanRepository;
     private final SalaryProfileRepository salaryProfileRepository;
+    private final DebtSliceRepository debtSliceRepository;
 
     public ProfileResponse getProfile() {
         String userId = SecurityUtils.getCurrentUserId();
@@ -103,6 +106,7 @@ public class ProfileService {
         creditCardRepository.deleteByUserId(userId);
         loanRepository.deleteByUserId(userId);
         salaryProfileRepository.deleteByUserId(userId);
+        debtSliceRepository.deleteByUserId(UUID.fromString(userId));
         profileRepository.deleteById(userId);
     }
 

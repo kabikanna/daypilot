@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase'
 import type {
   Task, Habit, HabitStats, CalendarEvent,
   UserProfile, DashboardData, EmailAccount, EmailItem, Note,
-  BankAccount, CreditCard, Loan, SalaryProfile, FinanceTransaction, FinanceOverview
+  BankAccount, CreditCard, Loan, SalaryProfile, FinanceTransaction, FinanceOverview, DebtSlice
 } from '@/types'
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api'
@@ -177,4 +177,15 @@ export const notesApi = {
   update: (id: string, data: Partial<{ title: string; content: string; color: string; pinned: boolean; tag: string }>) =>
     request<Note>(`/notes/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   delete: (id: string) => request<void>(`/notes/${id}`, { method: 'DELETE' }),
+}
+
+// Debt Slice Tracker
+export const debtApi = {
+  getAll: () => request<DebtSlice[]>('/debt-slices'),
+  create: (data: object) => request<DebtSlice>('/debt-slices', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: object) => request<DebtSlice>(`/debt-slices/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  delete: (id: string) => request<void>(`/debt-slices/${id}`, { method: 'DELETE' }),
+  settle: (id: string) => request<DebtSlice>(`/debt-slices/${id}/settle`, { method: 'POST' }),
+  addPayment: (id: string, data: object) => request<DebtSlice>(`/debt-slices/${id}/payments`, { method: 'POST', body: JSON.stringify(data) }),
+  deletePayment: (id: string, paymentId: string) => request<DebtSlice>(`/debt-slices/${id}/payments/${paymentId}`, { method: 'DELETE' }),
 }

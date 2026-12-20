@@ -140,6 +140,28 @@ export interface FinanceOverview {
   upcomingDues: { name: string; amount: number; dueDate: string; type: 'credit_card' | 'loan'; minimumDue?: number }[]
 }
 
+export interface DebtPayment {
+  id: string
+  debtSliceId: string
+  amount: number
+  paymentDate: string
+  notes?: string
+}
+
+export interface DebtSlice {
+  id: string
+  label: string
+  personName?: string
+  type: 'BORROWED' | 'LENT'
+  totalAmount: number
+  repaidAmount: number
+  outstandingAmount: number
+  isSettled: boolean
+  createdDate: string
+  notes?: string
+  payments: DebtPayment[]
+}
+
 export interface UserProfile {
   id: string
   email: string
