@@ -1,8 +1,14 @@
 FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /app
-COPY pom.xml .
+
+# Copy wrapper first for dependency caching
+COPY .mvn .mvn
+COPY mvnw pom.xml ./
+RUN chmod +x mvnw && ./mvnw dependency:go-offline -q
+
+# Build
 COPY src ./src
-RUN apk add --no-cache maven && mvn package -DskipTests -q
+RUN ./mvnw package -DskipTests -q
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
