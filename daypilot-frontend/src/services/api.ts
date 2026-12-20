@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import type {
   Task, Habit, HabitStats, CalendarEvent,
-  UserProfile, DashboardData, AnalyticsData, EmailAccount, EmailItem, Note
+  UserProfile, DashboardData, EmailAccount, EmailItem, Note
 } from '@/types'
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api'
@@ -70,12 +70,6 @@ export const calendarApi = {
   deleteEvent: (id: string) => request<void>(`/calendar/events/${id}`, { method: 'DELETE' }),
 }
 
-// Analytics
-export const analyticsApi = {
-  getDaily: () => request<AnalyticsData>('/analytics/daily'),
-  getWeekly: () => request<AnalyticsData>('/analytics/weekly'),
-  getMonthly: () => request<AnalyticsData>('/analytics/monthly'),
-}
 
 // Profile
 export const profileApi = {

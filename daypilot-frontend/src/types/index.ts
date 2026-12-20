@@ -81,13 +81,6 @@ export interface DashboardData {
   actionableEmailCount: number
 }
 
-export interface AnalyticsData {
-  completedTasks: number
-  pendingTasks: number
-  overdueTasks: number
-  dailyData: { date: string; completed: number }[]
-}
-
 export interface EmailAccount {
   id: string
   displayName: string
