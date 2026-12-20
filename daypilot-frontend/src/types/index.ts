@@ -59,6 +59,87 @@ export interface CalendarEvent {
   createdAt: string
 }
 
+export interface BankAccount {
+  id: string
+  bankName: string
+  accountName: string
+  accountType: 'SAVINGS' | 'CURRENT' | 'FD' | 'RD'
+  lastFourDigits?: string
+  balance: number
+  isPrimary: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreditCard {
+  id: string
+  bankName: string
+  cardName: string
+  lastFourDigits?: string
+  creditLimit: number
+  currentBalance: number
+  statementDay?: number
+  dueDay?: number
+  minimumDue: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Loan {
+  id: string
+  loanType: 'HOME' | 'CAR' | 'PERSONAL' | 'EDUCATION' | 'GOLD' | 'OTHER'
+  lenderName: string
+  principalAmount: number
+  outstandingBalance: number
+  interestRate?: number
+  emiAmount: number
+  emiDay?: number
+  startDate?: string
+  endDate?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SalaryProfile {
+  id?: string
+  employerName?: string
+  grossSalary: number
+  basicSalary: number
+  hra: number
+  da: number
+  specialAllowance: number
+  pfDeduction: number
+  incomeTaxTds: number
+  professionalTax: number
+  otherDeductions: number
+  netSalary: number
+  creditDay: number
+  updatedAt?: string
+}
+
+export interface FinanceTransaction {
+  id: string
+  type: 'INCOME' | 'EXPENSE'
+  category: string
+  amount: number
+  transactionDate: string
+  description?: string
+  paymentMethod: 'UPI' | 'CASH' | 'CARD' | 'NETBANKING' | 'CHEQUE'
+  bankAccountId?: string
+  creditCardId?: string
+  createdAt: string
+}
+
+export interface FinanceOverview {
+  netSalary: number
+  totalIncome: number
+  totalExpenses: number
+  savings: number
+  savingsRate: number
+  expensesByCategory: Record<string, number>
+  upcomingDues: { name: string; amount: number; dueDate: string; type: 'credit_card' | 'loan'; minimumDue?: number }[]
+}
+
 export interface UserProfile {
   id: string
   email: string

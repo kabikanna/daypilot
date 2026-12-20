@@ -19,6 +19,7 @@ import Documents from '@/pages/Documents'
 import Vehicles from '@/pages/Vehicles'
 import Journal from '@/pages/Journal'
 import Focus from '@/pages/Focus'
+import Finance from '@/pages/Finance'
 import Shopping from '@/pages/Shopping'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="vehicles" element={<Vehicles />} />
             <Route path="journal" element={<Journal />} />
             <Route path="focus" element={<Focus />} />
+            <Route path="finance" element={<Finance />} />
             <Route path="shopping" element={<Shopping />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

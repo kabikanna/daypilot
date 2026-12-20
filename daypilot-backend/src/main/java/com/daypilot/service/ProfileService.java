@@ -8,6 +8,11 @@ import com.daypilot.repository.VehicleRepository;
 import com.daypilot.repository.FuelLogRepository;
 import com.daypilot.repository.ServiceLogRepository;
 import com.daypilot.repository.JournalEntryRepository;
+import com.daypilot.repository.BankAccountRepository;
+import com.daypilot.repository.CreditCardRepository;
+import com.daypilot.repository.LoanRepository;
+import com.daypilot.repository.SalaryProfileRepository;
+import com.daypilot.repository.FinanceTransactionRepository;
 import com.daypilot.util.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,6 +39,11 @@ public class ProfileService {
     private final FuelLogRepository fuelLogRepository;
     private final ServiceLogRepository serviceLogRepository;
     private final JournalEntryRepository journalEntryRepository;
+    private final FinanceTransactionRepository financeTransactionRepository;
+    private final BankAccountRepository bankAccountRepository;
+    private final CreditCardRepository creditCardRepository;
+    private final LoanRepository loanRepository;
+    private final SalaryProfileRepository salaryProfileRepository;
 
     public ProfileResponse getProfile() {
         String userId = SecurityUtils.getCurrentUserId();
@@ -88,6 +98,11 @@ public class ProfileService {
         serviceLogRepository.deleteByUserId(userId);
         vehicleRepository.deleteByUserId(userId);
         journalEntryRepository.deleteByUserId(userId);
+        financeTransactionRepository.deleteByUserId(userId);
+        bankAccountRepository.deleteByUserId(userId);
+        creditCardRepository.deleteByUserId(userId);
+        loanRepository.deleteByUserId(userId);
+        salaryProfileRepository.deleteByUserId(userId);
         profileRepository.deleteById(userId);
     }
 

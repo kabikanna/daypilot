@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Sun, CheckSquare, Repeat2, FolderOpen, Grid3X3, X,
-         StickyNote, CalendarDays, Mail, Settings, Bike, BookOpen, Timer, ShoppingCart } from 'lucide-react'
+         StickyNote, CalendarDays, Mail, Settings, Bike, BookOpen, Timer, ShoppingCart, IndianRupee } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const primaryNav = [
@@ -17,6 +17,7 @@ const moreNav = [
   { to: '/journal',   icon: BookOpen,      label: 'Journal' },
   { to: '/focus',     icon: Timer,         label: 'Focus' },
   { to: '/shopping',  icon: ShoppingCart,  label: 'Shopping' },
+  { to: '/finance',   icon: IndianRupee,   label: 'Finance' },
   { to: '/vehicles',  icon: Bike,          label: 'Vehicles' },
   { to: '/email',     icon: Mail,          label: 'Email' },
   { to: '/settings',  icon: Settings,      label: 'Settings' },

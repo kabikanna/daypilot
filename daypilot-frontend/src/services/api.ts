@@ -1,7 +1,8 @@
 import { supabase } from '@/lib/supabase'
 import type {
   Task, Habit, HabitStats, CalendarEvent,
-  UserProfile, DashboardData, EmailAccount, EmailItem, Note
+  UserProfile, DashboardData, EmailAccount, EmailItem, Note,
+  BankAccount, CreditCard, Loan, SalaryProfile, FinanceTransaction, FinanceOverview
 } from '@/types'
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api'
@@ -70,6 +71,39 @@ export const calendarApi = {
   deleteEvent: (id: string) => request<void>(`/calendar/events/${id}`, { method: 'DELETE' }),
 }
 
+
+// Finance
+export const financeApi = {
+  getOverview: (ym: string) => {
+    const [y, m] = ym.split('-')
+    return request<FinanceOverview>(`/finance/overview?year=${y}&month=${parseInt(m)}`)
+  },
+  getTransactions: (ym: string) => {
+    const [y, m] = ym.split('-')
+    return request<FinanceTransaction[]>(`/finance/transactions?year=${y}&month=${parseInt(m)}`)
+  },
+  createTransaction: (data: Partial<FinanceTransaction>) => request<FinanceTransaction>('/finance/transactions', { method: 'POST', body: JSON.stringify(data) }),
+  updateTransaction: (id: string, data: Partial<FinanceTransaction>) => request<FinanceTransaction>(`/finance/transactions/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteTransaction: (id: string) => request<void>(`/finance/transactions/${id}`, { method: 'DELETE' }),
+
+  getBankAccounts: () => request<BankAccount[]>('/finance/bank-accounts'),
+  createBankAccount: (data: Partial<BankAccount>) => request<BankAccount>('/finance/bank-accounts', { method: 'POST', body: JSON.stringify(data) }),
+  updateBankAccount: (id: string, data: Partial<BankAccount>) => request<BankAccount>(`/finance/bank-accounts/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteBankAccount: (id: string) => request<void>(`/finance/bank-accounts/${id}`, { method: 'DELETE' }),
+
+  getCreditCards: () => request<CreditCard[]>('/finance/credit-cards'),
+  createCreditCard: (data: Partial<CreditCard>) => request<CreditCard>('/finance/credit-cards', { method: 'POST', body: JSON.stringify(data) }),
+  updateCreditCard: (id: string, data: Partial<CreditCard>) => request<CreditCard>(`/finance/credit-cards/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteCreditCard: (id: string) => request<void>(`/finance/credit-cards/${id}`, { method: 'DELETE' }),
+
+  getLoans: () => request<Loan[]>('/finance/loans'),
+  createLoan: (data: Partial<Loan>) => request<Loan>('/finance/loans', { method: 'POST', body: JSON.stringify(data) }),
+  updateLoan: (id: string, data: Partial<Loan>) => request<Loan>(`/finance/loans/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteLoan: (id: string) => request<void>(`/finance/loans/${id}`, { method: 'DELETE' }),
+
+  getSalary: () => request<SalaryProfile>('/finance/salary'),
+  saveSalary: (data: Partial<SalaryProfile>) => request<SalaryProfile>('/finance/salary', { method: 'PUT', body: JSON.stringify(data) }),
+}
 
 // Profile
 export const profileApi = {

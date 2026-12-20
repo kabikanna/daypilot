@@ -1,0 +1,953 @@
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { financeApi } from '@/services/api'
+import type { BankAccount, CreditCard, Loan, SalaryProfile, FinanceTransaction, FinanceOverview } from '@/types'
+import { format, addMonths, subMonths, parseISO, differenceInMonths } from 'date-fns'
+import {
+  ChevronLeft, ChevronRight, Plus, Pencil, Trash2, X, Check,
+  Wallet, CreditCard as CreditCardIcon, Building2, IndianRupee,
+  TrendingDown, TrendingUp, PiggyBank, AlertCircle, Briefcase
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+// ── Helpers ──────────────────────────────────────────────────────
+
+const inr = (n: number) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
+
+const EXPENSE_CATEGORIES = [
+  'Rent', 'Home Loan EMI', 'Car Loan EMI', 'Personal Loan EMI',
+  'Groceries', 'Vegetables & Fruits', 'Dining / Food Delivery',
+  'Transport', 'Mobile & Internet', 'Electricity', 'Water & Gas',
+  'OTT / Entertainment', 'Shopping', 'Medical / Pharmacy',
+  'Insurance', 'Education', 'Investment (SIP/PPF)',
+  'Credit Card Payment', 'Personal Care', 'Miscellaneous',
+]
+const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Interest', 'Dividend', 'Rental', 'Other Income']
+const LOAN_TYPES = ['HOME', 'CAR', 'PERSONAL', 'EDUCATION', 'GOLD', 'OTHER'] as const
+const ACCOUNT_TYPES = ['SAVINGS', 'CURRENT', 'FD', 'RD'] as const
+const PAYMENT_METHODS = ['UPI', 'CASH', 'CARD', 'NETBANKING', 'CHEQUE'] as const
+
+// ── Main Page ─────────────────────────────────────────────────────
+
+export default function Finance() {
+  const [currentDate, setCurrentDate] = useState(new Date())
+  const ym = format(currentDate, 'yyyy-MM')
+
+  const [showAddTxn, setShowAddTxn] = useState(false)
+  const [editTxn, setEditTxn] = useState<FinanceTransaction | null>(null)
+  const [deleteTxnId, setDeleteTxnId] = useState<string | null>(null)
+  const [showAddBank, setShowAddBank] = useState(false)
+  const [editBank, setEditBank] = useState<BankAccount | null>(null)
+  const [deleteBankId, setDeleteBankId] = useState<string | null>(null)
+  const [showAddCard, setShowAddCard] = useState(false)
+  const [editCard, setEditCard] = useState<CreditCard | null>(null)
+  const [deleteCardId, setDeleteCardId] = useState<string | null>(null)
+  const [showAddLoan, setShowAddLoan] = useState(false)
+  const [editLoan, setEditLoan] = useState<Loan | null>(null)
+  const [deleteLoanId, setDeleteLoanId] = useState<string | null>(null)
+  const [showSalaryForm, setShowSalaryForm] = useState(false)
+
+  const qc = useQueryClient()
+
+  const { data: overview } = useQuery<FinanceOverview>({
+    queryKey: ['finance-overview', ym],
+    queryFn: () => financeApi.getOverview(ym),
+  })
+  const { data: transactions = [] } = useQuery<FinanceTransaction[]>({
+    queryKey: ['finance-txns', ym],
+    queryFn: () => financeApi.getTransactions(ym),
+  })
+  const { data: bankAccounts = [] } = useQuery<BankAccount[]>({
+    queryKey: ['finance-banks'],
+    queryFn: financeApi.getBankAccounts,
+  })
+  const { data: creditCards = [] } = useQuery<CreditCard[]>({
+    queryKey: ['finance-cards'],
+    queryFn: financeApi.getCreditCards,
+  })
+  const { data: loans = [] } = useQuery<Loan[]>({
+    queryKey: ['finance-loans'],
+    queryFn: financeApi.getLoans,
+  })
+  const { data: salary } = useQuery<SalaryProfile>({
+    queryKey: ['finance-salary'],
+    queryFn: financeApi.getSalary,
+  })
+
+  const refetchMonth = () => {
+    qc.invalidateQueries({ queryKey: ['finance-overview'] })
+    qc.invalidateQueries({ queryKey: ['finance-txns'] })
+  }
+
+  const delTxn = useMutation({
+    mutationFn: (id: string) => financeApi.deleteTransaction(id),
+    onSuccess: () => { setDeleteTxnId(null); refetchMonth() },
+  })
+  const delBank = useMutation({
+    mutationFn: (id: string) => financeApi.deleteBankAccount(id),
+    onSuccess: () => { setDeleteBankId(null); qc.invalidateQueries({ queryKey: ['finance-banks'] }); refetchMonth() },
+  })
+  const delCard = useMutation({
+    mutationFn: (id: string) => financeApi.deleteCreditCard(id),
+    onSuccess: () => { setDeleteCardId(null); qc.invalidateQueries({ queryKey: ['finance-cards'] }); refetchMonth() },
+  })
+  const delLoan = useMutation({
+    mutationFn: (id: string) => financeApi.deleteLoan(id),
+    onSuccess: () => { setDeleteLoanId(null); qc.invalidateQueries({ queryKey: ['finance-loans'] }); refetchMonth() },
+  })
+
+  const totalBankBalance = bankAccounts.reduce((s, a) => s + (a.balance || 0), 0)
+  const totalEmi = loans.reduce((s, l) => s + (l.emiAmount || 0), 0)
+
+  return (
+    <div className="max-w-2xl mx-auto pb-24 lg:pb-8">
+      {/* Header */}
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <IndianRupee className="w-5 h-5 text-primary" />
+            <h1 className="text-lg font-semibold">Finance</h1>
+          </div>
+          <div className="flex items-center gap-1">
+            <button onClick={() => setCurrentDate(d => subMonths(d, 1))}
+              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors">
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="text-sm font-medium w-28 text-center">{format(currentDate, 'MMMM yyyy')}</span>
+            <button onClick={() => setCurrentDate(d => addMonths(d, 1))}
+              disabled={ym >= format(new Date(), 'yyyy-MM')}
+              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-30">
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-4 pt-4 space-y-5">
+
+        {/* Overview */}
+        <OverviewSection overview={overview} salary={salary} />
+
+        {/* Upcoming Dues */}
+        {(overview?.upcomingDues?.length ?? 0) > 0 && (
+          <section>
+            <div className="flex items-center gap-2 mb-2">
+              <AlertCircle className="w-4 h-4 text-orange-500" />
+              <h2 className="text-sm font-semibold text-orange-600 dark:text-orange-400">Upcoming Dues (7 days)</h2>
+            </div>
+            <div className="space-y-2">
+              {overview!.upcomingDues.map((d, i) => (
+                <div key={i} className="flex items-center justify-between p-3 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-xl">
+                  <div>
+                    <p className="text-sm font-medium">{d.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Due {format(parseISO(d.dueDate), 'dd MMM')}
+                      {d.type === 'credit_card' && d.minimumDue ? ` · Min ${inr(d.minimumDue)}` : ''}
+                    </p>
+                  </div>
+                  <span className="font-semibold text-orange-700 dark:text-orange-300">{inr(d.amount)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Transactions */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Transactions</h2>
+            <button onClick={() => setShowAddTxn(true)} className="flex items-center gap-1 text-sm font-medium text-primary">
+              <Plus className="w-4 h-4" /> Add
+            </button>
+          </div>
+          {transactions.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-6">No transactions this month</p>
+          ) : (
+            <div className="space-y-1.5">
+              {transactions.map(t => (
+                <div key={t.id} className="flex items-center gap-3 p-3 bg-card border border-border rounded-xl">
+                  <div className={cn('w-8 h-8 rounded-full flex items-center justify-center shrink-0',
+                    t.type === 'INCOME' ? 'bg-green-100 dark:bg-green-900/40' : 'bg-red-100 dark:bg-red-900/40')}>
+                    {t.type === 'INCOME'
+                      ? <TrendingUp className="w-4 h-4 text-green-600 dark:text-green-400" />
+                      : <TrendingDown className="w-4 h-4 text-red-600 dark:text-red-400" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{t.category}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {format(parseISO(t.transactionDate), 'dd MMM')} · {t.paymentMethod}
+                      {t.description ? ` · ${t.description}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className={cn('font-semibold text-sm',
+                      t.type === 'INCOME' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400')}>
+                      {t.type === 'INCOME' ? '+' : '-'}{inr(t.amount)}
+                    </span>
+                    <button onClick={() => setEditTxn(t)} className="p-1 hover:bg-muted rounded-lg ml-1">
+                      <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                    </button>
+                    {deleteTxnId === t.id ? (
+                      <>
+                        <button onClick={() => delTxn.mutate(t.id)} className="p-1 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-lg">
+                          <Check className="w-3.5 h-3.5 text-red-500" />
+                        </button>
+                        <button onClick={() => setDeleteTxnId(null)} className="p-1 hover:bg-muted rounded-lg">
+                          <X className="w-3.5 h-3.5 text-muted-foreground" />
+                        </button>
+                      </>
+                    ) : (
+                      <button onClick={() => setDeleteTxnId(t.id)} className="p-1 hover:bg-muted rounded-lg">
+                        <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Spending by Category */}
+        {overview && Object.keys(overview.expensesByCategory).length > 0 && (
+          <CategoryBreakdown categories={overview.expensesByCategory} total={overview.totalExpenses} />
+        )}
+
+        {/* Bank Accounts */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Bank Accounts</h2>
+            </div>
+            <button onClick={() => setShowAddBank(true)} className="flex items-center gap-1 text-sm font-medium text-primary">
+              <Plus className="w-4 h-4" /> Add
+            </button>
+          </div>
+          {bankAccounts.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No accounts added</p>
+          ) : (
+            <>
+              <div className="space-y-2">
+                {bankAccounts.map(a => (
+                  <div key={a.id} className="flex items-center justify-between p-3 bg-card border border-border rounded-xl">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
+                        <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">
+                          {a.accountName}
+                          {a.isPrimary && <span className="ml-2 text-[10px] bg-primary/10 text-primary rounded px-1.5 py-0.5">Primary</span>}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {a.bankName} · {a.accountType}{a.lastFourDigits ? ` ····${a.lastFourDigits}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span className="font-semibold text-sm">{inr(a.balance)}</span>
+                      <button onClick={() => setEditBank(a)} className="p-1 hover:bg-muted rounded-lg ml-1">
+                        <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                      </button>
+                      {deleteBankId === a.id ? (
+                        <>
+                          <button onClick={() => delBank.mutate(a.id)} className="p-1 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-lg">
+                            <Check className="w-3.5 h-3.5 text-red-500" />
+                          </button>
+                          <button onClick={() => setDeleteBankId(null)} className="p-1 hover:bg-muted rounded-lg">
+                            <X className="w-3.5 h-3.5 text-muted-foreground" />
+                          </button>
+                        </>
+                      ) : (
+                        <button onClick={() => setDeleteBankId(a.id)} className="p-1 hover:bg-muted rounded-lg">
+                          <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground text-right mt-2">
+                Total: <span className="font-semibold text-foreground">{inr(totalBankBalance)}</span>
+              </p>
+            </>
+          )}
+        </section>
+
+        {/* Credit Cards */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <CreditCardIcon className="w-4 h-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Credit Cards</h2>
+            </div>
+            <button onClick={() => setShowAddCard(true)} className="flex items-center gap-1 text-sm font-medium text-primary">
+              <Plus className="w-4 h-4" /> Add
+            </button>
+          </div>
+          {creditCards.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No credit cards added</p>
+          ) : (
+            <div className="space-y-2">
+              {creditCards.map(c => {
+                const utilPct = c.creditLimit > 0 ? Math.min((c.currentBalance / c.creditLimit) * 100, 100) : 0
+                return (
+                  <div key={c.id} className="p-3 bg-card border border-border rounded-xl">
+                    <div className="flex items-start justify-between mb-2">
+                      <div>
+                        <p className="text-sm font-medium">{c.cardName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {c.bankName}{c.lastFourDigits ? ` ····${c.lastFourDigits}` : ''}
+                          {c.dueDay ? ` · Due on ${c.dueDay}th` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => setEditCard(c)} className="p-1 hover:bg-muted rounded-lg">
+                          <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                        </button>
+                        {deleteCardId === c.id ? (
+                          <>
+                            <button onClick={() => delCard.mutate(c.id)} className="p-1 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-lg">
+                              <Check className="w-3.5 h-3.5 text-red-500" />
+                            </button>
+                            <button onClick={() => setDeleteCardId(null)} className="p-1 hover:bg-muted rounded-lg">
+                              <X className="w-3.5 h-3.5 text-muted-foreground" />
+                            </button>
+                          </>
+                        ) : (
+                          <button onClick={() => setDeleteCardId(c.id)} className="p-1 hover:bg-muted rounded-lg">
+                            <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div className={cn('h-full rounded-full', utilPct > 80 ? 'bg-red-500' : utilPct > 50 ? 'bg-orange-500' : 'bg-green-500')}
+                          style={{ width: `${utilPct}%` }} />
+                      </div>
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {inr(c.currentBalance)} / {inr(c.creditLimit)}
+                      </span>
+                    </div>
+                    {c.minimumDue > 0 && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Min due: <span className="font-medium text-orange-500">{inr(c.minimumDue)}</span>
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Loans / EMIs */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Loans / EMIs</h2>
+            </div>
+            <button onClick={() => setShowAddLoan(true)} className="flex items-center gap-1 text-sm font-medium text-primary">
+              <Plus className="w-4 h-4" /> Add
+            </button>
+          </div>
+          {loans.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No loans added</p>
+          ) : (
+            <>
+              <div className="space-y-2">
+                {loans.map(l => {
+                  const monthsLeft = l.endDate ? Math.max(0, differenceInMonths(parseISO(l.endDate), new Date())) : null
+                  return (
+                    <div key={l.id} className="p-3 bg-card border border-border rounded-xl">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-medium bg-primary/10 text-primary rounded px-1.5 py-0.5">{l.loanType}</span>
+                            <p className="text-sm font-medium truncate">{l.lenderName}</p>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            EMI {inr(l.emiAmount)}/mo{l.emiDay ? ` · Debit on ${l.emiDay}th` : ''}
+                            {l.interestRate ? ` · ${l.interestRate}% p.a.` : ''}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Outstanding: <span className="font-medium text-foreground">{inr(l.outstandingBalance)}</span>
+                            {monthsLeft !== null ? ` · ${monthsLeft} months left` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 ml-2">
+                          <button onClick={() => setEditLoan(l)} className="p-1 hover:bg-muted rounded-lg">
+                            <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                          </button>
+                          {deleteLoanId === l.id ? (
+                            <>
+                              <button onClick={() => delLoan.mutate(l.id)} className="p-1 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-lg">
+                                <Check className="w-3.5 h-3.5 text-red-500" />
+                              </button>
+                              <button onClick={() => setDeleteLoanId(null)} className="p-1 hover:bg-muted rounded-lg">
+                                <X className="w-3.5 h-3.5 text-muted-foreground" />
+                              </button>
+                            </>
+                          ) : (
+                            <button onClick={() => setDeleteLoanId(l.id)} className="p-1 hover:bg-muted rounded-lg">
+                              <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground text-right mt-2">
+                Total EMI: <span className="font-semibold text-foreground">{inr(totalEmi)}/mo</span>
+              </p>
+            </>
+          )}
+        </section>
+
+        {/* Salary Profile */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Briefcase className="w-4 h-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Salary Profile</h2>
+            </div>
+            <button onClick={() => setShowSalaryForm(true)} className="flex items-center gap-1 text-sm font-medium text-primary">
+              <Pencil className="w-3.5 h-3.5" /> Edit
+            </button>
+          </div>
+          {salary && salary.grossSalary > 0 ? (
+            <div className="p-4 bg-card border border-border rounded-xl space-y-2">
+              {salary.employerName && <p className="text-sm font-semibold">{salary.employerName}</p>}
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
+                <SalaryRow label="Gross CTC" value={inr(salary.grossSalary)} />
+                <SalaryRow label="Basic" value={inr(salary.basicSalary)} />
+                <SalaryRow label="HRA" value={inr(salary.hra)} />
+                {salary.da > 0 && <SalaryRow label="DA" value={inr(salary.da)} />}
+                {salary.specialAllowance > 0 && <SalaryRow label="Special Allowance" value={inr(salary.specialAllowance)} />}
+                <div className="col-span-2 border-t border-border my-1" />
+                {salary.pfDeduction > 0 && <SalaryRow label="PF (Employee)" value={`−${inr(salary.pfDeduction)}`} red />}
+                {salary.incomeTaxTds > 0 && <SalaryRow label="Income Tax (TDS)" value={`−${inr(salary.incomeTaxTds)}`} red />}
+                {salary.professionalTax > 0 && <SalaryRow label="Professional Tax" value={`−${inr(salary.professionalTax)}`} red />}
+                {salary.otherDeductions > 0 && <SalaryRow label="Other Deductions" value={`−${inr(salary.otherDeductions)}`} red />}
+                <div className="col-span-2 border-t border-border my-1" />
+                <div className="col-span-2 flex justify-between">
+                  <span className="font-semibold">Net In-Hand</span>
+                  <span className="font-bold text-green-600 dark:text-green-400">{inr(salary.netSalary)}</span>
+                </div>
+                {salary.creditDay > 0 && (
+                  <p className="col-span-2 text-xs text-muted-foreground">
+                    Credited on {salary.creditDay}th of every month
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-6">
+              <p className="text-sm text-muted-foreground mb-3">Set up your salary details</p>
+              <button onClick={() => setShowSalaryForm(true)}
+                className="text-sm font-medium text-primary border border-primary/30 px-4 py-2 rounded-xl">
+                Add Salary Info
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Modals */}
+      {showAddTxn && (
+        <TxnModal ym={ym} onClose={() => setShowAddTxn(false)}
+          onSaved={() => { setShowAddTxn(false); refetchMonth() }} />
+      )}
+      {editTxn && (
+        <TxnModal txn={editTxn} ym={ym} onClose={() => setEditTxn(null)}
+          onSaved={() => { setEditTxn(null); refetchMonth() }} />
+      )}
+      {showAddBank && (
+        <BankModal onClose={() => setShowAddBank(false)}
+          onSaved={() => { setShowAddBank(false); qc.invalidateQueries({ queryKey: ['finance-banks'] }); refetchMonth() }} />
+      )}
+      {editBank && (
+        <BankModal account={editBank} onClose={() => setEditBank(null)}
+          onSaved={() => { setEditBank(null); qc.invalidateQueries({ queryKey: ['finance-banks'] }); refetchMonth() }} />
+      )}
+      {showAddCard && (
+        <CardModal onClose={() => setShowAddCard(false)}
+          onSaved={() => { setShowAddCard(false); qc.invalidateQueries({ queryKey: ['finance-cards'] }); refetchMonth() }} />
+      )}
+      {editCard && (
+        <CardModal card={editCard} onClose={() => setEditCard(null)}
+          onSaved={() => { setEditCard(null); qc.invalidateQueries({ queryKey: ['finance-cards'] }); refetchMonth() }} />
+      )}
+      {showAddLoan && (
+        <LoanModal onClose={() => setShowAddLoan(false)}
+          onSaved={() => { setShowAddLoan(false); qc.invalidateQueries({ queryKey: ['finance-loans'] }); refetchMonth() }} />
+      )}
+      {editLoan && (
+        <LoanModal loan={editLoan} onClose={() => setEditLoan(null)}
+          onSaved={() => { setEditLoan(null); qc.invalidateQueries({ queryKey: ['finance-loans'] }); refetchMonth() }} />
+      )}
+      {showSalaryForm && (
+        <SalaryModal salary={salary} onClose={() => setShowSalaryForm(false)}
+          onSaved={() => { setShowSalaryForm(false); qc.invalidateQueries({ queryKey: ['finance-salary'] }); refetchMonth() }} />
+      )}
+    </div>
+  )
+}
+
+// ── Overview Section ──────────────────────────────────────────────
+
+function OverviewSection({ overview, salary }: { overview?: FinanceOverview; salary?: SalaryProfile }) {
+  const net = overview?.netSalary ?? salary?.netSalary ?? 0
+  const spent = overview?.totalExpenses ?? 0
+  const saved = overview?.savings ?? (net - spent)
+  const rate = Number(overview?.savingsRate ?? (net > 0 ? Math.round((saved / net) * 100) : 0))
+  const spendPct = net > 0 ? Math.min((spent / net) * 100, 100) : 0
+
+  return (
+    <div className="p-4 bg-card border border-border rounded-2xl">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <p className="text-xs text-muted-foreground">Net Salary</p>
+          <p className="text-2xl font-bold">{inr(net)}</p>
+        </div>
+        <div className={cn('w-14 h-14 rounded-full flex items-center justify-center',
+          rate >= 30 ? 'bg-green-100 dark:bg-green-900/40' : rate >= 10 ? 'bg-yellow-100 dark:bg-yellow-900/40' : 'bg-red-100 dark:bg-red-900/40')}>
+          <div className="text-center">
+            <p className={cn('text-base font-bold leading-none',
+              rate >= 30 ? 'text-green-600 dark:text-green-400' : rate >= 10 ? 'text-yellow-600 dark:text-yellow-400' : 'text-red-600 dark:text-red-400')}>
+              {rate}%
+            </p>
+            <p className="text-[9px] text-muted-foreground">saved</p>
+          </div>
+        </div>
+      </div>
+      <div className="h-2 bg-muted rounded-full overflow-hidden mb-3">
+        <div className={cn('h-full rounded-full transition-all',
+          spendPct > 90 ? 'bg-red-500' : spendPct > 70 ? 'bg-orange-500' : 'bg-primary')}
+          style={{ width: `${spendPct}%` }} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="p-3 bg-red-50 dark:bg-red-950/30 rounded-xl">
+          <div className="flex items-center gap-1.5 mb-1">
+            <TrendingDown className="w-3.5 h-3.5 text-red-500" />
+            <p className="text-xs text-muted-foreground">Spent</p>
+          </div>
+          <p className="font-bold text-red-600 dark:text-red-400">{inr(spent)}</p>
+        </div>
+        <div className="p-3 bg-green-50 dark:bg-green-950/30 rounded-xl">
+          <div className="flex items-center gap-1.5 mb-1">
+            <PiggyBank className="w-3.5 h-3.5 text-green-500" />
+            <p className="text-xs text-muted-foreground">Saved</p>
+          </div>
+          <p className={cn('font-bold', saved >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400')}>
+            {inr(saved)}
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Category Breakdown ────────────────────────────────────────────
+
+function CategoryBreakdown({ categories, total }: { categories: Record<string, number>; total: number }) {
+  const sorted = Object.entries(categories).sort(([, a], [, b]) => b - a).slice(0, 8)
+  return (
+    <section>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3">Spending Breakdown</h2>
+      <div className="space-y-2">
+        {sorted.map(([cat, amt]) => {
+          const pct = total > 0 ? (amt / total) * 100 : 0
+          return (
+            <div key={cat}>
+              <div className="flex items-center justify-between text-sm mb-1">
+                <span className="text-muted-foreground truncate">{cat}</span>
+                <span className="font-medium shrink-0 ml-2">{inr(amt)}</span>
+              </div>
+              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                <div className="h-full bg-primary/60 rounded-full" style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+// ── Salary Row ────────────────────────────────────────────────────
+
+function SalaryRow({ label, value, red }: { label: string; value: string; red?: boolean }) {
+  return (
+    <>
+      <span className="text-muted-foreground text-sm">{label}</span>
+      <span className={cn('font-medium text-sm text-right', red && 'text-red-500')}>{value}</span>
+    </>
+  )
+}
+
+// ── Modal Shell ───────────────────────────────────────────────────
+
+function ModalShell({ title, onClose, onSubmit, children }: {
+  title: string; onClose: () => void; onSubmit: () => void; children: React.ReactNode
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <div className="w-full max-w-sm bg-background rounded-2xl shadow-2xl max-h-[85vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-4 border-b border-border">
+          <h3 className="font-semibold">{title}</h3>
+          <button onClick={onClose} className="p-1 hover:bg-muted rounded-lg"><X className="w-4 h-4" /></button>
+        </div>
+        <div className="p-4 space-y-3">{children}</div>
+        <div className="p-4 border-t border-border">
+          <button onClick={onSubmit} className="w-full bg-primary text-primary-foreground font-medium py-2.5 rounded-xl text-sm">
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="text-xs font-medium text-muted-foreground block mb-1">{label}</label>
+      {children}
+    </div>
+  )
+}
+
+const inp = 'w-full text-base md:text-sm bg-muted/50 border border-border rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/50'
+
+// ── Transaction Modal ─────────────────────────────────────────────
+
+function TxnModal({ txn, ym: _ym, onClose, onSaved }: {
+  txn?: FinanceTransaction; ym: string; onClose: () => void; onSaved: () => void
+}) {
+  const [type, setType] = useState<'INCOME' | 'EXPENSE'>(txn?.type ?? 'EXPENSE')
+  const [category, setCategory] = useState(txn?.category ?? '')
+  const [amount, setAmount] = useState(txn ? String(txn.amount) : '')
+  const [date, setDate] = useState(txn?.transactionDate ?? format(new Date(), 'yyyy-MM-dd'))
+  const [desc, setDesc] = useState(txn?.description ?? '')
+  const [method, setMethod] = useState<typeof PAYMENT_METHODS[number]>(txn?.paymentMethod ?? 'UPI')
+
+  const categories = type === 'INCOME' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+
+  const save = async () => {
+    if (!category || !amount) return
+    const data = { type, category, amount: parseFloat(amount), transactionDate: date,
+      description: desc || undefined, paymentMethod: method }
+    if (txn) await financeApi.updateTransaction(txn.id, data)
+    else await financeApi.createTransaction(data)
+    onSaved()
+  }
+
+  return (
+    <ModalShell title={txn ? 'Edit Transaction' : 'Add Transaction'} onClose={onClose} onSubmit={save}>
+      <Field label="Type">
+        <div className="grid grid-cols-2 gap-2">
+          {(['EXPENSE', 'INCOME'] as const).map(t => (
+            <button key={t} onClick={() => { setType(t); setCategory('') }}
+              className={cn('py-2 rounded-xl text-sm font-medium transition-colors',
+                type === t ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
+              {t === 'EXPENSE' ? '📤 Expense' : '📥 Income'}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Category">
+        <select value={category} onChange={e => setCategory(e.target.value)} className={inp}>
+          <option value="">Select category</option>
+          {categories.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </Field>
+      <Field label="Amount (₹)">
+        <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0" className={inp} />
+      </Field>
+      <Field label="Date">
+        <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inp} />
+      </Field>
+      <Field label="Payment Method">
+        <select value={method} onChange={e => setMethod(e.target.value as typeof PAYMENT_METHODS[number])} className={inp}>
+          {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </Field>
+      <Field label="Description (optional)">
+        <input value={desc} onChange={e => setDesc(e.target.value)} placeholder="e.g. Swiggy order" className={inp} />
+      </Field>
+    </ModalShell>
+  )
+}
+
+// ── Bank Account Modal ────────────────────────────────────────────
+
+function BankModal({ account, onClose, onSaved }: {
+  account?: BankAccount; onClose: () => void; onSaved: () => void
+}) {
+  const [bankName, setBankName] = useState(account?.bankName ?? '')
+  const [accountName, setAccountName] = useState(account?.accountName ?? '')
+  const [accountType, setAccountType] = useState<typeof ACCOUNT_TYPES[number]>(account?.accountType ?? 'SAVINGS')
+  const [lastFour, setLastFour] = useState(account?.lastFourDigits ?? '')
+  const [balance, setBalance] = useState(account ? String(account.balance) : '')
+  const [isPrimary, setIsPrimary] = useState(account?.isPrimary ?? false)
+
+  const save = async () => {
+    if (!bankName || !accountName) return
+    const data = { bankName, accountName, accountType, lastFourDigits: lastFour || undefined,
+      balance: parseFloat(balance) || 0, isPrimary }
+    if (account) await financeApi.updateBankAccount(account.id, data)
+    else await financeApi.createBankAccount(data)
+    onSaved()
+  }
+
+  return (
+    <ModalShell title={account ? 'Edit Account' : 'Add Bank Account'} onClose={onClose} onSubmit={save}>
+      <Field label="Bank Name">
+        <input value={bankName} onChange={e => setBankName(e.target.value)} placeholder="e.g. HDFC Bank" className={inp} />
+      </Field>
+      <Field label="Account Name">
+        <input value={accountName} onChange={e => setAccountName(e.target.value)} placeholder="e.g. Salary Account" className={inp} />
+      </Field>
+      <Field label="Account Type">
+        <select value={accountType} onChange={e => setAccountType(e.target.value as typeof ACCOUNT_TYPES[number])} className={inp}>
+          {ACCOUNT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </Field>
+      <Field label="Last 4 Digits (optional)">
+        <input value={lastFour} onChange={e => setLastFour(e.target.value.slice(0, 4))} placeholder="1234" maxLength={4} className={inp} />
+      </Field>
+      <Field label="Current Balance (₹)">
+        <input type="number" value={balance} onChange={e => setBalance(e.target.value)} placeholder="0" className={inp} />
+      </Field>
+      <label className="flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" checked={isPrimary} onChange={e => setIsPrimary(e.target.checked)} className="rounded" />
+        <span className="text-sm">Set as primary account</span>
+      </label>
+    </ModalShell>
+  )
+}
+
+// ── Credit Card Modal ─────────────────────────────────────────────
+
+function CardModal({ card, onClose, onSaved }: {
+  card?: CreditCard; onClose: () => void; onSaved: () => void
+}) {
+  const [bankName, setBankName] = useState(card?.bankName ?? '')
+  const [cardName, setCardName] = useState(card?.cardName ?? '')
+  const [lastFour, setLastFour] = useState(card?.lastFourDigits ?? '')
+  const [limit, setLimit] = useState(card ? String(card.creditLimit) : '')
+  const [balance, setBalance] = useState(card ? String(card.currentBalance) : '')
+  const [stmtDay, setStmtDay] = useState(card?.statementDay ? String(card.statementDay) : '')
+  const [dueDay, setDueDay] = useState(card?.dueDay ? String(card.dueDay) : '')
+  const [minDue, setMinDue] = useState(card ? String(card.minimumDue) : '')
+
+  const save = async () => {
+    if (!bankName || !cardName) return
+    const data = { bankName, cardName, lastFourDigits: lastFour || undefined,
+      creditLimit: parseFloat(limit) || 0, currentBalance: parseFloat(balance) || 0,
+      statementDay: stmtDay ? parseInt(stmtDay) : undefined,
+      dueDay: dueDay ? parseInt(dueDay) : undefined,
+      minimumDue: parseFloat(minDue) || 0 }
+    if (card) await financeApi.updateCreditCard(card.id, data)
+    else await financeApi.createCreditCard(data)
+    onSaved()
+  }
+
+  return (
+    <ModalShell title={card ? 'Edit Credit Card' : 'Add Credit Card'} onClose={onClose} onSubmit={save}>
+      <Field label="Bank Name">
+        <input value={bankName} onChange={e => setBankName(e.target.value)} placeholder="e.g. HDFC" className={inp} />
+      </Field>
+      <Field label="Card Name">
+        <input value={cardName} onChange={e => setCardName(e.target.value)} placeholder="e.g. Regalia Gold" className={inp} />
+      </Field>
+      <Field label="Last 4 Digits (optional)">
+        <input value={lastFour} onChange={e => setLastFour(e.target.value.slice(0, 4))} placeholder="4567" maxLength={4} className={inp} />
+      </Field>
+      <Field label="Credit Limit (₹)">
+        <input type="number" value={limit} onChange={e => setLimit(e.target.value)} placeholder="300000" className={inp} />
+      </Field>
+      <Field label="Outstanding Balance (₹)">
+        <input type="number" value={balance} onChange={e => setBalance(e.target.value)} placeholder="0" className={inp} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Statement Day">
+          <input type="number" min={1} max={31} value={stmtDay} onChange={e => setStmtDay(e.target.value)} placeholder="1–31" className={inp} />
+        </Field>
+        <Field label="Due Day">
+          <input type="number" min={1} max={31} value={dueDay} onChange={e => setDueDay(e.target.value)} placeholder="1–31" className={inp} />
+        </Field>
+      </div>
+      <Field label="Minimum Due (₹)">
+        <input type="number" value={minDue} onChange={e => setMinDue(e.target.value)} placeholder="0" className={inp} />
+      </Field>
+    </ModalShell>
+  )
+}
+
+// ── Loan Modal ────────────────────────────────────────────────────
+
+function LoanModal({ loan, onClose, onSaved }: {
+  loan?: Loan; onClose: () => void; onSaved: () => void
+}) {
+  const [loanType, setLoanType] = useState<typeof LOAN_TYPES[number]>(loan?.loanType ?? 'PERSONAL')
+  const [lender, setLender] = useState(loan?.lenderName ?? '')
+  const [principal, setPrincipal] = useState(loan ? String(loan.principalAmount) : '')
+  const [outstanding, setOutstanding] = useState(loan ? String(loan.outstandingBalance) : '')
+  const [rate, setRate] = useState(loan?.interestRate ? String(loan.interestRate) : '')
+  const [emi, setEmi] = useState(loan ? String(loan.emiAmount) : '')
+  const [emiDay, setEmiDay] = useState(loan?.emiDay ? String(loan.emiDay) : '')
+  const [startDate, setStartDate] = useState(loan?.startDate ?? '')
+  const [endDate, setEndDate] = useState(loan?.endDate ?? '')
+
+  const save = async () => {
+    if (!lender || !emi) return
+    const data = { loanType, lenderName: lender,
+      principalAmount: parseFloat(principal) || 0, outstandingBalance: parseFloat(outstanding) || 0,
+      interestRate: rate ? parseFloat(rate) : undefined,
+      emiAmount: parseFloat(emi) || 0, emiDay: emiDay ? parseInt(emiDay) : undefined,
+      startDate: startDate || undefined, endDate: endDate || undefined }
+    if (loan) await financeApi.updateLoan(loan.id, data)
+    else await financeApi.createLoan(data)
+    onSaved()
+  }
+
+  return (
+    <ModalShell title={loan ? 'Edit Loan' : 'Add Loan / EMI'} onClose={onClose} onSubmit={save}>
+      <Field label="Loan Type">
+        <select value={loanType} onChange={e => setLoanType(e.target.value as typeof LOAN_TYPES[number])} className={inp}>
+          {LOAN_TYPES.map(t => <option key={t} value={t}>{t} LOAN</option>)}
+        </select>
+      </Field>
+      <Field label="Lender / Bank">
+        <input value={lender} onChange={e => setLender(e.target.value)} placeholder="e.g. SBI Home Loan" className={inp} />
+      </Field>
+      <Field label="Principal Amount (₹)">
+        <input type="number" value={principal} onChange={e => setPrincipal(e.target.value)} placeholder="2500000" className={inp} />
+      </Field>
+      <Field label="Outstanding Balance (₹)">
+        <input type="number" value={outstanding} onChange={e => setOutstanding(e.target.value)} placeholder="2200000" className={inp} />
+      </Field>
+      <Field label="Interest Rate (% p.a.)">
+        <input type="number" value={rate} onChange={e => setRate(e.target.value)} placeholder="8.5" className={inp} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="EMI Amount (₹)">
+          <input type="number" value={emi} onChange={e => setEmi(e.target.value)} placeholder="28000" className={inp} />
+        </Field>
+        <Field label="EMI Debit Day">
+          <input type="number" min={1} max={31} value={emiDay} onChange={e => setEmiDay(e.target.value)} placeholder="5" className={inp} />
+        </Field>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Start Date">
+          <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className={inp} />
+        </Field>
+        <Field label="End Date">
+          <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className={inp} />
+        </Field>
+      </div>
+    </ModalShell>
+  )
+}
+
+// ── Salary Modal ──────────────────────────────────────────────────
+
+function SalaryModal({ salary, onClose, onSaved }: {
+  salary?: SalaryProfile; onClose: () => void; onSaved: () => void
+}) {
+  const [employer, setEmployer] = useState(salary?.employerName ?? '')
+  const [gross, setGross] = useState(salary?.grossSalary ? String(salary.grossSalary) : '')
+  const [basic, setBasic] = useState(salary?.basicSalary ? String(salary.basicSalary) : '')
+  const [hra, setHra] = useState(salary?.hra ? String(salary.hra) : '')
+  const [da, setDa] = useState(salary?.da ? String(salary.da) : '')
+  const [special, setSpecial] = useState(salary?.specialAllowance ? String(salary.specialAllowance) : '')
+  const [pf, setPf] = useState(salary?.pfDeduction ? String(salary.pfDeduction) : '')
+  const [tds, setTds] = useState(salary?.incomeTaxTds ? String(salary.incomeTaxTds) : '')
+  const [pt, setPt] = useState(salary?.professionalTax ? String(salary.professionalTax) : '')
+  const [other, setOther] = useState(salary?.otherDeductions ? String(salary.otherDeductions) : '')
+  const [net, setNet] = useState(salary?.netSalary ? String(salary.netSalary) : '')
+  const [creditDay, setCreditDay] = useState(salary?.creditDay ? String(salary.creditDay) : '1')
+
+  const computeNet = () => {
+    const g = parseFloat(gross) || 0
+    const deductions = (parseFloat(pf) || 0) + (parseFloat(tds) || 0) + (parseFloat(pt) || 0) + (parseFloat(other) || 0)
+    setNet(String(g - deductions))
+  }
+
+  const save = async () => {
+    const data = {
+      employerName: employer || undefined,
+      grossSalary: parseFloat(gross) || 0, basicSalary: parseFloat(basic) || 0,
+      hra: parseFloat(hra) || 0, da: parseFloat(da) || 0,
+      specialAllowance: parseFloat(special) || 0, pfDeduction: parseFloat(pf) || 0,
+      incomeTaxTds: parseFloat(tds) || 0, professionalTax: parseFloat(pt) || 0,
+      otherDeductions: parseFloat(other) || 0,
+      netSalary: parseFloat(net) || 0, creditDay: parseInt(creditDay) || 1,
+    }
+    await financeApi.saveSalary(data)
+    onSaved()
+  }
+
+  return (
+    <ModalShell title="Salary Profile" onClose={onClose} onSubmit={save}>
+      <Field label="Employer Name (optional)">
+        <input value={employer} onChange={e => setEmployer(e.target.value)} placeholder="e.g. Infosys Ltd" className={inp} />
+      </Field>
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">Earnings</p>
+      <Field label="Gross / CTC (₹/month)">
+        <input type="number" value={gross} onChange={e => setGross(e.target.value)} placeholder="100000" className={inp} />
+      </Field>
+      <Field label="Basic Salary (₹)">
+        <input type="number" value={basic} onChange={e => setBasic(e.target.value)} placeholder="40000" className={inp} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="HRA (₹)">
+          <input type="number" value={hra} onChange={e => setHra(e.target.value)} placeholder="20000" className={inp} />
+        </Field>
+        <Field label="DA (₹)">
+          <input type="number" value={da} onChange={e => setDa(e.target.value)} placeholder="0" className={inp} />
+        </Field>
+      </div>
+      <Field label="Special Allowance (₹)">
+        <input type="number" value={special} onChange={e => setSpecial(e.target.value)} placeholder="30000" className={inp} />
+      </Field>
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">Deductions</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="PF (Employee) (₹)">
+          <input type="number" value={pf} onChange={e => setPf(e.target.value)} placeholder="7500" className={inp} />
+        </Field>
+        <Field label="Income Tax / TDS (₹)">
+          <input type="number" value={tds} onChange={e => setTds(e.target.value)} placeholder="5000" className={inp} />
+        </Field>
+        <Field label="Professional Tax (₹)">
+          <input type="number" value={pt} onChange={e => setPt(e.target.value)} placeholder="200" className={inp} />
+        </Field>
+        <Field label="Other Deductions (₹)">
+          <input type="number" value={other} onChange={e => setOther(e.target.value)} placeholder="0" className={inp} />
+        </Field>
+      </div>
+      <div className="flex items-end gap-2">
+        <div className="flex-1">
+          <Field label="Net In-Hand (₹)">
+            <input type="number" value={net} onChange={e => setNet(e.target.value)} placeholder="85000" className={inp} />
+          </Field>
+        </div>
+        <button onClick={computeNet}
+          className="text-xs text-primary border border-primary/30 px-3 py-2 rounded-xl mb-0.5 shrink-0">
+          Auto-calculate
+        </button>
+      </div>
+      <Field label="Salary Credit Day (1–31)">
+        <input type="number" min={1} max={31} value={creditDay} onChange={e => setCreditDay(e.target.value)} className={inp} />
+      </Field>
+    </ModalShell>
+  )
+}
