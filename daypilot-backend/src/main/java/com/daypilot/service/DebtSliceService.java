@@ -1,4 +1,4 @@
-﻿package com.daypilot.service;
+package com.daypilot.service;
 
 import com.daypilot.entity.DebtPayment;
 import com.daypilot.entity.DebtSlice;
