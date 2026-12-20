@@ -85,7 +85,7 @@ function NoteEditor({ note, onClose, onSave }: {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className={`w-full max-w-lg rounded-2xl border shadow-xl p-6 space-y-4 ${colorClass(color)}`}
+        className={`w-full max-w-lg rounded-2xl border shadow-xl p-6 space-y-4 max-h-[85vh] overflow-y-auto ${colorClass(color)}`}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -106,7 +106,7 @@ function NoteEditor({ note, onClose, onSave }: {
           onChange={e => setContent(e.target.value)}
           placeholder="Take a note…"
           rows={6}
-          className="w-full bg-transparent text-sm outline-none resize-none placeholder:text-muted-foreground/50"
+          className="w-full bg-transparent text-base md:text-sm outline-none resize-none placeholder:text-muted-foreground/50"
         />
 
         {/* Color picker */}
@@ -126,7 +126,7 @@ function NoteEditor({ note, onClose, onSave }: {
             value={tag}
             onChange={e => setTag(e.target.value)}
             placeholder="Tag (optional)"
-            className="h-8 text-xs"
+            className="h-8 text-sm"
           />
           <button
             onClick={() => setPinned(!pinned)}

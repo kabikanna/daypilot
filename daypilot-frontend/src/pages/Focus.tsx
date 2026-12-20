@@ -142,7 +142,7 @@ export default function Focus() {
             <RotateCcw className="w-5 h-5 text-muted-foreground" />
           </button>
           <button onClick={() => setRunning(r => !r)}
-            className={`w-18 h-18 w-[4.5rem] h-[4.5rem] rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform ${cfg.bg} text-white`}>
+            className={`w-[4.5rem] h-[4.5rem] rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform ${cfg.bg} text-white`}>
             {running ? <Pause className="w-7 h-7" /> : <Play className="w-7 h-7 ml-1" />}
           </button>
           <button onClick={skip}

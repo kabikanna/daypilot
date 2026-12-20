@@ -162,7 +162,7 @@ function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: () =
                     if (e.key === 'Enter') updateTask.mutate(editTitle)
                     if (e.key === 'Escape') { setEditing(false); setEditTitle(task.title) }
                   }}
-                  className="flex-1 text-sm font-medium bg-transparent border-b border-primary outline-none"
+                  className="flex-1 text-base font-medium bg-transparent border-b border-primary outline-none"
                 />
                 <button onClick={() => updateTask.mutate(editTitle)} className="text-primary"><Check className="w-4 h-4" /></button>
                 <button onClick={() => { setEditing(false); setEditTitle(task.title) }} className="text-muted-foreground"><X className="w-4 h-4" /></button>
@@ -230,8 +230,9 @@ function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: () =
                   }
                 </button>
                 <span className={`text-sm flex-1 ${item.completed ? 'line-through text-muted-foreground' : ''}`}>{item.title}</span>
-                <button onClick={() => deleteItem.mutate(item.id)} className="opacity-0 group-hover/item:opacity-100 text-muted-foreground hover:text-destructive">
-                  <X className="w-3 h-3" />
+                <button onClick={() => deleteItem.mutate(item.id)}
+                  className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground active:text-destructive shrink-0">
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             ))}
@@ -241,7 +242,7 @@ function TaskCard({ task, onComplete, onDelete }: { task: Task; onComplete: () =
                 onChange={e => setNewItemText(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter' && newItemText.trim()) addItem.mutate(newItemText.trim()) }}
                 placeholder="Add sub-task…"
-                className="flex-1 text-xs bg-transparent border-b border-border outline-none py-0.5 placeholder:text-muted-foreground/50 focus:border-primary"
+                className="flex-1 text-sm bg-transparent border-b border-border outline-none py-0.5 placeholder:text-muted-foreground/50 focus:border-primary"
               />
               {newItemText && (
                 <button onClick={() => addItem.mutate(newItemText.trim())} className="text-primary text-xs">Add</button>

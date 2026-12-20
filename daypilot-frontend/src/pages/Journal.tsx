@@ -119,7 +119,7 @@ export default function Journal() {
             onChange={e => { setContent(e.target.value); setSaved(false) }}
             placeholder="What's on your mind today? (optional)"
             rows={4}
-            className="w-full bg-transparent outline-none text-sm resize-none placeholder:text-muted-foreground/50 leading-relaxed"
+            className="w-full bg-transparent outline-none text-base md:text-sm resize-none placeholder:text-muted-foreground/50 leading-relaxed"
           />
           <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/40">
             <span className="text-xs text-muted-foreground">{content.length}/500</span>
@@ -279,7 +279,7 @@ function EditEntryForm({ entry, onDone, onCancel }: { entry: any; onDone: () => 
         value={content}
         onChange={ev => setContent(ev.target.value)}
         rows={3}
-        className="w-full bg-transparent outline-none text-sm resize-none border border-border rounded-lg p-2 placeholder:text-muted-foreground/50 leading-relaxed"
+        className="w-full bg-transparent outline-none text-base md:text-sm resize-none border border-border rounded-lg p-2 placeholder:text-muted-foreground/50 leading-relaxed"
         placeholder="What was on your mind?"
       />
       <div className="flex gap-2">

@@ -15,12 +15,12 @@ const moreNav = [
   { to: '/notes',     icon: StickyNote,    label: 'Notes' },
   { to: '/calendar',  icon: CalendarDays,  label: 'Calendar' },
   { to: '/reminders', icon: Bell,          label: 'Reminders' },
+  { to: '/journal',   icon: BookOpen,      label: 'Journal' },
   { to: '/focus',     icon: Timer,         label: 'Focus' },
   { to: '/shopping',  icon: ShoppingCart,  label: 'Shopping' },
+  { to: '/vehicles',  icon: Bike,          label: 'Vehicles' },
   { to: '/analytics', icon: BarChart3,     label: 'Analytics' },
   { to: '/email',     icon: Mail,          label: 'Email' },
-  { to: '/vehicles',  icon: Bike,          label: 'Vehicles' },
-  { to: '/journal',   icon: BookOpen,      label: 'Journal' },
   { to: '/settings',  icon: Settings,      label: 'Settings' },
 ]
 
