@@ -1,4 +1,4 @@
-package com.daypilot.service;
+﻿package com.daypilot.service;
 
 import com.daypilot.entity.DebtPayment;
 import com.daypilot.entity.DebtSlice;
@@ -19,14 +19,14 @@ public class DebtSliceService {
     private final DebtSliceRepository sliceRepo;
     private final DebtPaymentRepository paymentRepo;
 
-    // ── DTOs ──────────────────────────────────────────────────────────
+    // â”€â”€ DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public record PaymentDto(String id, BigDecimal amount, String paymentDate, String notes) {}
 
     public record SliceDto(
         String id, String label, String personName, String type,
         BigDecimal totalAmount, BigDecimal repaidAmount, BigDecimal outstandingAmount,
-        boolean isSettled, String createdDate, String notes,
+        boolean settled, String createdDate, String notes,
         List<PaymentDto> payments
     ) {}
 
@@ -37,7 +37,7 @@ public class DebtSliceService {
 
     public record AddPaymentRequest(BigDecimal amount, String paymentDate, String notes) {}
 
-    // ── Queries ───────────────────────────────────────────────────────
+    // â”€â”€ Queries â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public List<SliceDto> getAll(UUID userId) {
         return sliceRepo.findByUserIdOrderByCreatedAtDesc(userId)
@@ -45,7 +45,7 @@ public class DebtSliceService {
             .toList();
     }
 
-    // ── Commands ──────────────────────────────────────────────────────
+    // â”€â”€ Commands â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     @Transactional
     public SliceDto create(UUID userId, CreateSliceRequest req) {
@@ -119,7 +119,7 @@ public class DebtSliceService {
         return toDto(slice, paymentRepo.findByDebtSliceIdOrderByPaymentDateDescCreatedAtDesc(sliceId));
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────
+    // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private SliceDto toDto(DebtSlice s, List<DebtPayment> payments) {
         BigDecimal repaid = payments.stream()
@@ -136,3 +136,4 @@ public class DebtSliceService {
         );
     }
 }
+

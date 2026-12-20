@@ -1,4 +1,4 @@
-export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
+﻿export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
 export type TaskStatus = 'PENDING' | 'COMPLETED' | 'ARCHIVED'
 export type FrequencyType = 'DAILY' | 'WEEKDAYS' | 'WEEKENDS' | 'CUSTOM' | 'WEEKLY'
 export type EventType = 'EVENT' | 'EXAM' | 'DEADLINE' | 'REMINDER'
@@ -156,7 +156,7 @@ export interface DebtSlice {
   totalAmount: number
   repaidAmount: number
   outstandingAmount: number
-  isSettled: boolean
+  settled: boolean
   createdDate: string
   notes?: string
   payments: DebtPayment[]
@@ -221,3 +221,4 @@ export interface EmailItem {
   taskCreated: boolean
   taskId?: string
 }
+

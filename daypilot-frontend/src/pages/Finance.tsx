@@ -483,6 +483,9 @@ export default function Finance() {
           )}
         </section>
 
+        {/* Loan Cost Analyzer */}
+        <LoanCalculatorSection />
+
         {/* â”€â”€ Debt Slice Tracker â”€â”€ */}
         <section>
           <div className="flex items-center justify-between mb-3">
@@ -516,7 +519,7 @@ export default function Finance() {
                   const pct = d.totalAmount > 0 ? Math.min((d.repaidAmount / d.totalAmount) * 100, 100) : 0
                   const isExp = expandedDebtId === d.id
                   return (
-                    <div key={d.id} className={cn('p-3 bg-card border rounded-xl', d.isSettled ? 'border-green-300 dark:border-green-700' : 'border-border')}>
+                    <div key={d.id} className={cn('p-3 bg-card border rounded-xl', d.settled ? 'border-green-300 dark:border-green-700' : 'border-border')}>
                       {/* Header row */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
@@ -526,7 +529,7 @@ export default function Finance() {
                                 : 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300')}>
                               {d.type === 'BORROWED' ? 'ðŸ“¥ BORROWED' : 'ðŸ“¤ LENT'}
                             </span>
-                            {d.isSettled && <span className="text-[10px] font-semibold bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 rounded px-1.5 py-0.5">âœ“ SETTLED</span>}
+                            {d.settled && <span className="text-[10px] font-semibold bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 rounded px-1.5 py-0.5">âœ“ SETTLED</span>}
                             <p className="text-sm font-semibold truncate">{d.label}</p>
                           </div>
                           {d.personName && <p className="text-xs text-muted-foreground mt-0.5">{d.personName}</p>}
@@ -575,7 +578,7 @@ export default function Finance() {
                       </div>
 
                       {/* Action buttons */}
-                      {!d.isSettled && (
+                      {!d.settled && (
                         <div className="flex gap-2 mt-2.5">
                           <button onClick={() => setAddPaymentDebtId(d.id)}
                             className="flex-1 flex items-center justify-center gap-1 text-xs font-medium text-primary border border-primary/20 rounded-lg py-1.5 hover:bg-primary/5">
@@ -1663,4 +1666,7 @@ function PaymentModal({ sliceId, onClose, onSaved }: {
     </ModalShell>
   )
 }
+
+
+
 
